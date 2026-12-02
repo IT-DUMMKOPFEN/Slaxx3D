@@ -196,6 +196,7 @@ export function imageDialog(app) {
         prog.set(1, t('exp.done', { s: fmtDur(performance.now() - t0) }));
         toast(t('exp.saved', { p: lastPath.split(/[\\/]/).pop() }));
         app.status(t('exp.savedTo', { p: lastPath }), 'ok');
+        app.emitTutorial && app.emitTutorial('image');
         platform.showItem(lastPath);
         dlg.close();
       } else { toast(t('exp.cancelled'), 'err'); dlg.close(); }

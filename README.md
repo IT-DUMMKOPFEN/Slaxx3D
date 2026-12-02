@@ -12,12 +12,16 @@ Frei für alle (GPL-3.0). Für Windows, macOS (Apple Silicon) und Linux (AppImag
 ## Funktionen
 
 - **Modellieren aus Grundkörpern:** Würfel (auch abgerundet), Kugel, Zylinder, Kegel, Pyramide, Ring, Kapsel, Fläche, Scheibe, Rohr, Ikosaeder, Knoten, Treppe und 3D-Text. Alle Maße bleiben jederzeit änderbar.
+- **Steine & Asteroiden:** kantige Brocken mit einstellbarer Anzahl an Ecken, Unregelmäßigkeit, Streckung, Kratern und Zerklüftung, dazu Zufallsform per Würfeln und die Vorlagen Kiesel, Stein, Felsbrocken, Kristall und Asteroid.
+- **3D-Text mit Systemschriften:** jede installierte Schrift (Windows, macOS, Linux) oder eine eigene TTF/OTF-Datei. Die benutzten Zeichen werden im Projekt mitgespeichert.
 - **Kombinieren:** gruppieren, unterordnen (Drag & Drop im Szenenbaum) und **zusammenlegen** per Boolescher Operation (Vereinen, Abziehen, Schnittmenge).
 - **Gelenke:** Scharnier (1 Achse), Kugelgelenk und fest, jeweils mit Winkelgrenzen. Gelenkketten für Arme, Beine, Roboter und Türen. Mit dem Drehpunkt-Modus lässt sich der Drehpunkt verschieben, ohne die Teile zu bewegen.
-- **Material & Texturen:** Vorlagen (Kunststoff, Metall, Chrom, Gold, Glas, Gummi, Lack, Leuchtend …), Metall/Rauheit/Glas/Leuchten, eingebaute Muster (Holz, Marmor, Stein, Gras, Ziegel, Schachbrett …) oder eigene Bilder, dazu Kachelung und Relief.
+- **Material & Texturen:** Vorlagen (Kunststoff, Metall, Chrom, Gold, Glas, Gummi, Lack, Leuchtend …), Metall/Rauheit/Glas/Leuchten, eingebaute Muster (Holz, Marmor, Stein, Gras, Ziegel, Schachbrett …) oder eigene Bilder. Wie oft die Textur wiederholt wird, wählst du per Klick (1×–8× oder eigene Zahl), dazu Relief. Bei Gruppen gilt das Material für alle enthaltenen Körper.
 - **Licht:** Sonne, Punktlicht, Spot, Flächenlicht und Himmelslicht, alle mit Schatten. „Ausrichten auf“ hält Lichter und Kameras auf ein Ziel gerichtet.
 - **Atmosphäre:** Farbe, Verlauf oder echter **Himmel** mit Sonnenstand, Dunst und Wolken (Vorlagen Morgen, Mittag, Abend, Dämmerung, Nacht). Dazu **Nebel** (linear oder dicht), Umgebungslicht, Spiegelungen, Belichtung und unendlicher Boden.
 - **Animation:** Keyframes für alle Objekte, Lichter, Kameras und die Welt. Auto-Key, Zeitleiste mit verschiebbaren Keys und Übergängen (weich, linear, beschleunigen, abbremsen, Sprung).
+- **Kamerafahrten:** Kreisfahrt 360°, Schraube 720°, Rundumblick, Quadrat, Ran-/Wegfahrt, Kranfahrt, Überflug, Schwenk, Acht, Vertigo-Effekt und Aufstieg. Eigene Kamerafahrten lassen sich als Vorlage speichern.
+- **Interaktives Tutorial (DE/EN):** Tisch, Stuhl, Tischdecke und Teller mit Kerze und Flamme bauen, Licht und Kamera stimmungsvoll setzen, ein Bild rendern und die Kamera um den Tisch fahren lassen. Bei jedem Schritt gibt es „Zeig’s mir“.
 - **Echtzeit-Ansicht** plus eine **Render-Vorschau** im kleinen Fenster, die auf Wunsch fotorealistisch mit dem **Pathtracer** weiterrechnet.
 - **Export:**
   - **PNG** mit Größen-Vorschlägen (720p, 1080p, 1440p, 4K, 8K, 9:16, Quadrat, eigene Größe), transparentem Hintergrund oder als Bildfolge.
@@ -67,7 +71,7 @@ GitHub Actions baut bei jedem Push automatisch alle drei Plattformen und testet 
 }
 ```
 
-Objekttypen: `box sphere cylinder cone pyramid torus knot capsule plane disc ico tube stairs text mesh group joint sun point spot area hemi camera`. Winkel sind in Grad angegeben, Keyframes enthalten vollständige Zustände (`pos rot scl vis col opa glow emi lint lcol lang fov`).
+Objekttypen: `box sphere cylinder cone pyramid torus knot capsule plane disc ico tube stairs rock text mesh group joint sun point spot area hemi camera`. Schriften liegen unter `assets.fonts` (Familie, Stil, Pfad und die benutzten Zeichen als Typeface-JSON). Winkel sind in Grad angegeben, Keyframes enthalten vollständige Zustände (`pos rot scl vis col opa glow emi lint lcol lang fov`).
 
 ## Bausteine & Lizenzen
 
@@ -77,6 +81,7 @@ Objekttypen: `box sphere cylinder cone pyramid torus knot capsule plane disc ico
 | [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) 0.10.0 | MIT |
 | [three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) 0.0.19 | MIT |
 | [three-gpu-pathtracer](https://github.com/gkjohnson/three-gpu-pathtracer) 0.0.28 | MIT |
+| [opentype.js](https://github.com/opentypejs/opentype.js) 1.3.4 | MIT |
 | [Electron](https://github.com/electron/electron) | MIT |
 | [FFmpeg](https://ffmpeg.org) via [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) | GPL-3.0 |
 | [electron-builder](https://github.com/electron-userland/electron-builder) | MIT |

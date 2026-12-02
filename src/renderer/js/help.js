@@ -93,6 +93,7 @@ export const HELP = {
 <li><b>Abspielen:</b> <kbd>Leertaste</kbd>.</li>
 <li><b>Rendern:</b> Oben rechts <b>Rendern → Film (MP4)</b>.</li>
 </ul>
+<div class="tip">Am besten lernst du Slaxx3D mit dem <b>interaktiven Tutorial</b> (Doktorhut-Symbol oben rechts): Du baust einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren.</div>
 <div class="tip">Tipp: Oben gibt es den Schalter <b>Einsteiger / Profi</b>. Im Einsteiger-Modus sind seltene Einstellungen ausgeblendet. Im Profi-Modus siehst du alles.</div>
 <h3>Ansicht steuern</h3>
 <ul><li>Linke Maustaste ziehen: Ansicht drehen</li><li>Rechte oder mittlere Maustaste: verschieben</li><li>Mausrad: zoomen (dorthin, wo die Maus zeigt)</li><li>Doppelklick auf ein Objekt oder <kbd>F</kbd>: Objekt ins Bild holen</li></ul>` },
@@ -119,7 +120,11 @@ export const HELP = {
 <li><b>Importieren:</b> Modelle aus Blender und anderen Programmen als GLB/glTF, OBJ oder STL. Einfach ins Ansichtsfenster ziehen.</li>
 <li><b>Bild als Fläche:</b> Ein Foto wird zu einer passenden Fläche mit Textur – praktisch für Hintergründe und Vorlagen.</li>
 </ul>
-<div class="tip">„Auf den Boden“ setzt ein Objekt genau auf die Bodenebene.</div>` },
+<div class="tip">„Auf den Boden“ setzt ein Objekt genau auf die Bodenebene.</div>
+<h3>Steine und Asteroiden</h3>
+<p>Der Grundkörper <b>Stein</b> ist ein kantiger Brocken. Mit <b>Ecken</b> bestimmst du, wie viele Ecken (und damit Kanten) er hat: 4–8 ergibt scharfe Kristalle, 15–40 typische Steine, 60+ runde Felsen. <b>Unregelmäßig</b>, <b>Streckung X/Y/Z</b>, <b>Krater</b> und <b>Zerklüftung</b> formen ihn weiter, und <b>Würfeln</b> erzeugt eine neue Zufallsform. Die Vorlagen Kiesel, Stein, Felsbrocken, Kristall und Asteroid sind ein guter Start.</p>
+<h3>3D-Text mit eigenen Schriften</h3>
+<p>Beim Objekt <b>Text</b> wählst du unter <b>Schrift</b> jede installierte Schrift deines Computers (Windows, macOS, Linux) oder lädst eine TTF/OTF-Datei. Die benutzten Buchstaben werden im Projekt gespeichert – so sieht dein Text auch auf anderen Computern richtig aus.</p>` },
     { id: 'joints', icon: 'joint', title: 'Gelenke', html: `
 <h2>Gelenke</h2>
 <p>Ein Gelenk ist ein Drehpunkt, an dem andere Objekte hängen. So baust du Arme, Beine, Türen, Roboter oder Lampen.</p>
@@ -141,7 +146,7 @@ export const HELP = {
 <li><b>Vorlagen:</b> Kunststoff, Matt, Metall, Chrom, Gold, Kupfer, Glas, Gummi, Lack und Leuchtend.</li>
 <li><b>Metall</b> und <b>Rauheit</b> bestimmen Glanz und Spiegelung. <b>Glas</b> macht das Objekt durchsichtig mit Lichtbrechung (am schönsten im Pathtracer).</li>
 <li><b>Leuchten</b> lässt ein Objekt selbst strahlen, z. B. für Neon-Röhren oder Lichtrenner.</li>
-<li><b>Texturen:</b> eingebaute Muster (Schachbrett, Holz, Marmor, Stein, Gras, Ziegel …) oder ein eigenes Bild. Mit <b>Wiederholen</b> kachelst du die Textur, mit <b>Relief</b> wirkt sie plastisch.</li>
+<li><b>Texturen:</b> eingebaute Muster (Schachbrett, Holz, Marmor, Stein, Gras, Ziegel …) oder ein eigenes Bild. Unter <b>Wie oft?</b> legst du fest, wie oft das Bild auf dem Objekt wiederholt wird (1×, 2×, 3× … oder eine eigene Zahl). Mit <b>Relief</b> wirkt die Textur plastisch.</li>
 </ul>` },
     { id: 'light', icon: 'sun', title: 'Licht & Atmosphäre', html: `
 <h2>Licht</h2>
@@ -171,7 +176,9 @@ export const HELP = {
 <li><kbd>Strg</kbd>+Mausrad zoomt die Zeitleiste, das Mausrad scrollt die Spuren.</li>
 <li>Den <b>Bereich</b> (Start/Ende) und die <b>Bildrate</b> stellst du rechts in der Zeitleiste ein.</li>
 </ul>
-<div class="tip">Drehungen über 360° gehen auch: Trage einfach 720° ein, dann dreht sich das Objekt zweimal.</div>` },
+<div class="tip">Drehungen über 360° gehen auch: Trage einfach 720° ein, dann dreht sich das Objekt zweimal.</div>
+<h2>Kamerafahrten</h2>
+<p><b>Kamerafahrt…</b> (in der Zeitleiste oder bei der Kamera) legt komplette Kamerafahrten an: <b>Kreisfahrt</b> 360°, <b>Schraube</b> 720° von unten nach oben, <b>Rundumblick</b> um die eigene Achse, <b>Quadrat</b> mit Blick zur Mitte, <b>Ran-/Wegfahrt</b>, <b>Kranfahrt</b>, <b>Überflug</b>, <b>Schwenk</b>, <b>Acht</b>, <b>Vertigo-Effekt</b> und <b>Aufstieg</b>. Du wählst Ziel, Dauer, Abstand und Höhe. Mit <b>Aktuelle Fahrt speichern</b> wird deine eigene, mit Keyframes gebaute Kamerafahrt zu einer Vorlage, die du immer wieder verwenden kannst.</p>` },
     { id: 'render', icon: 'render', title: 'Rendern & Export', html: `
 <h2>Rendern</h2>
 <p>Gerendert wird immer durch die <b>aktive Kamera</b> (in der Szene grün markiert). Mit <kbd>0</kbd> schaust du durch sie hindurch, mit „Kamera = Ansicht“ übernimmt sie deine aktuelle Ansicht.</p>
@@ -221,6 +228,7 @@ export const HELP = {
 <li><b>Play:</b> <kbd>Space</kbd>.</li>
 <li><b>Render:</b> top right <b>Render → Film (MP4)</b>.</li>
 </ul>
+<div class="tip">The best way to learn Slaxx3D is the <b>interactive tutorial</b> (graduation cap icon at the top right): you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table.</div>
 <div class="tip">Tip: at the top there is the <b>Beginner / Pro</b> switch. Beginner mode hides rarely used settings, Pro mode shows everything.</div>
 <h3>Viewport navigation</h3>
 <ul><li>Drag left mouse: orbit</li><li>Right or middle mouse: pan</li><li>Mouse wheel: zoom (towards the cursor)</li><li>Double-click an object or press <kbd>F</kbd>: frame it</li></ul>` },
@@ -247,7 +255,11 @@ export const HELP = {
 <li><b>Import:</b> models from Blender and other programs as GLB/glTF, OBJ or STL. Just drop them onto the viewport.</li>
 <li><b>Image as plane:</b> a photo becomes a matching textured plane – handy for backdrops and references.</li>
 </ul>
-<div class="tip">“Drop to ground” places an object exactly on the ground plane.</div>` },
+<div class="tip">“Drop to ground” places an object exactly on the ground plane.</div>
+<h3>Rocks and asteroids</h3>
+<p>The <b>Rock</b> primitive is an edgy chunk. <b>Corners</b> sets how many corners (and therefore edges) it has: 4–8 gives sharp crystals, 15–40 typical stones, 60+ round boulders. <b>Irregular</b>, <b>Stretch X/Y/Z</b>, <b>Craters</b> and <b>Ruggedness</b> shape it further, and <b>Re-roll</b> creates a new random shape. The presets pebble, stone, boulder, crystal and asteroid are a good start.</p>
+<h3>3D text with your own fonts</h3>
+<p>For a <b>Text</b> object, pick any font installed on your computer (Windows, macOS, Linux) under <b>Font</b>, or load a TTF/OTF file. The letters you use are stored in the project, so your text looks right on other computers too.</p>` },
     { id: 'joints', icon: 'joint', title: 'Joints', html: `
 <h2>Joints</h2>
 <p>A joint is a pivot that other objects hang from. Use it to build arms, legs, doors, robots or lamps.</p>
@@ -269,7 +281,7 @@ export const HELP = {
 <li><b>Presets:</b> plastic, matte, metal, chrome, gold, copper, glass, rubber, lacquer and glowing.</li>
 <li><b>Metalness</b> and <b>roughness</b> control shine and reflection. <b>Glass</b> makes the object transparent with refraction (best in the path tracer).</li>
 <li><b>Glow</b> makes an object emit light – for neon tubes or light cycles.</li>
-<li><b>Textures:</b> built-in patterns (checker, wood, marble, stone, grass, bricks …) or your own image. <b>Repeat</b> tiles it, <b>Relief</b> adds depth.</li>
+<li><b>Textures:</b> built-in patterns (checker, wood, marble, stone, grass, bricks …) or your own image. <b>How often?</b> sets how many times the image repeats on the object (1×, 2×, 3× … or your own number). <b>Relief</b> adds depth.</li>
 </ul>` },
     { id: 'light', icon: 'sun', title: 'Light & atmosphere', html: `
 <h2>Lights</h2>
@@ -299,7 +311,9 @@ export const HELP = {
 <li><kbd>Ctrl</kbd>+wheel zooms the timeline, the wheel scrolls the tracks.</li>
 <li>Set the <b>range</b> (start/end) and <b>frame rate</b> on the right of the timeline.</li>
 </ul>
-<div class="tip">Rotations beyond 360° work too: enter 720° and the object spins twice.</div>` },
+<div class="tip">Rotations beyond 360° work too: enter 720° and the object spins twice.</div>
+<h2>Camera moves</h2>
+<p><b>Camera move…</b> (timeline or camera properties) creates complete camera flights: <b>orbit</b> 360°, <b>spiral</b> 720° from bottom to top, <b>look around</b> its own axis, <b>square</b> with the view to the center, <b>dolly in/out</b>, <b>crane</b>, <b>fly-over</b>, <b>swing</b>, <b>figure eight</b>, <b>vertigo effect</b> and <b>rise</b>. Choose target, duration, distance and height. With <b>Save current move</b> your own keyframed camera flight becomes a reusable preset.</p>` },
     { id: 'render', icon: 'render', title: 'Rendering & export', html: `
 <h2>Rendering</h2>
 <p>Rendering always uses the <b>active camera</b> (marked green in the scene tree). Press <kbd>0</kbd> to look through it. “Camera = view” moves it to your current view.</p>

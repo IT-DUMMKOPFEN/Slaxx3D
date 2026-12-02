@@ -115,7 +115,7 @@ function replaceHelper(obj, helper) {
 /* ---------- creation ---------- */
 const TYPE_NAMES = {
   box: 'n.box', sphere: 'n.sphere', cylinder: 'n.cylinder', cone: 'n.cone', pyramid: 'n.pyramid', torus: 'n.torus', knot: 'n.knot',
-  capsule: 'n.capsule', plane: 'n.plane', disc: 'n.disc', ico: 'n.ico', tube: 'n.tube', stairs: 'n.stairs', text: 'n.text', mesh: 'n.mesh',
+  capsule: 'n.capsule', rock: 'n.rock', plane: 'n.plane', disc: 'n.disc', ico: 'n.ico', tube: 'n.tube', stairs: 'n.stairs', text: 'n.text', mesh: 'n.mesh',
   group: 'n.group', joint: 'n.joint', sun: 'n.sun', point: 'n.point', spot: 'n.spot', area: 'n.area', hemi: 'n.hemi', camera: 'n.camera'
 };
 export function typeNameKey(type) { return TYPE_NAMES[type] || 'n.object'; }
@@ -210,6 +210,15 @@ export function updateObject(obj, assets, opts = {}) {
       obj.shadow.bias = -0.0004;
       obj.shadow.normalBias = 0.02;
       obj.shadow.radius = 1 + (L.soft || 0) * 3;
+      if (s.type === 'point' || s.type === 'spot') {
+        // small near plane: objects close to the lamp (e.g. a tabletop under a candle) must still cast shadows
+        obj.shadow.camera.near = 0.02;
+        obj.shadow.camera.far = 200;
+        obj.shadow.camera.updateProjectionMatrix();
+        obj.shadow.bias = -0.002;
+        obj.shadow.normalBias = 0.01;
+        obj.shadow.mapSize.set(1024, 1024);
+      }
       if (s.type === 'sun') {
         const z = L.shadowSize || 12, c = obj.shadow.camera;
         c.left = -z; c.right = z; c.top = z; c.bottom = -z; c.near = 0.1; c.far = 400;

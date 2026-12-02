@@ -5,7 +5,7 @@ import { platform } from './platform.js';
 import { t, setLang, getLang, applyI18n } from './i18n.js';
 import { h, ic, iconBtn, $, initTooltips, setTipDelay, showMenu, toast, modal } from './ui/dom.js';
 import { Editor } from './core/editor.js';
-import { loadFonts, PRIM } from './core/geometry.js';
+import { loadFonts, PRIM, ROCK_PRESETS } from './core/geometry.js';
 import { typeNameKey, MESH_TYPES, LIGHT_TYPES, isS3D, DEG } from './core/objects.js';
 import { booleanOp } from './core/csg.js';
 import { encodeProject, decodeProject, importModel } from './core/io.js';
@@ -17,6 +17,8 @@ import { Inspector } from './ui/inspector.js';
 import { Timeline } from './ui/timeline.js';
 import { Preview } from './ui/preview.js';
 import { imageDialog, videoDialog, modelDialog } from './ui/exportdlg.js';
+import { cameraPathDialog } from './ui/campathdlg.js';
+import { Tutorial } from './ui/tutorial.js';
 import { helpDialog, aboutDialog, settingsDialog, shortcutsDialog } from './ui/dialogs.js';
 import { FrameRenderer, pixelsToPNG } from './render/engine.js';
 
@@ -54,6 +56,9 @@ class App {
     this.inspector = new Inspector(ed, $('#inspectorPanel'), this);
     this.timeline = new Timeline(ed, $('#timelinePanel'), this);
     this.preview = new Preview(ed, $('#viewport'), this);
+    this.tutEvents = new Set();
+    this.emitTutorial = (e) => this.tutEvents.add(e);
+    this.tutorial = new Tutorial(this);
     this.preview.show(this.settings.preview);
     this.buildViewportOverlay();
     this.buildStatus();
@@ -84,6 +89,7 @@ class App {
     setTimeout(() => { const s = $('#splash'); s.classList.add('out'); setTimeout(() => s.remove(), 400); }, 250);
     this.status(t('status.ready'));
     window.Slaxx3D.ready = true;
+    if (!LS.get('tutSeen', false) && !restored) { LS.set('tutSeen', true); setTimeout(() => this.tutorial.start(), 600); }
   }
 
   /* ---------------- theme / mode ---------------- */
@@ -120,7 +126,7 @@ class App {
     const tools = h('div', { class: 'seg' }, this.tb.move, this.tb.rotate, this.tb.scale);
     this.tb.combine = h('button', { class: 'btn', type: 'button', 'data-tip': t('tip.combineMenu') }, ic('union'), t('ui.combine'), ic('down'));
     this.tb.combine.onclick = () => this.combineMenu(this.tb.combine);
-    this.tb.render = h('button', { class: 'btn primary', type: 'button', 'data-tip': t('tip.render') }, ic('render'), t('ui.render'), ic('down'));
+    this.tb.render = h('button', { class: 'btn primary', id: 'renderBtn', type: 'button', 'data-tip': t('tip.render') }, ic('render'), t('ui.render'), ic('down'));
     this.tb.render.onclick = () => showMenu(0, 0, [
       { icon: 'image', label: t('menu.renderImage'), hint: 'F12', action: () => imageDialog(this) },
       { icon: 'film', label: t('menu.renderVideo'), hint: 'Strg+F12', action: () => videoDialog(this) },
@@ -164,6 +170,7 @@ class App {
       this.tb.mode, h('div', { class: 'sep' }), this.tb.render, this.tb.preview,
       h('div', { class: 'sep' }), this.tb.theme, this.tb.lang,
       tb('settings', 'cmd.settings', () => settingsDialog(this)),
+      tb('graduation', 'cmd.tutorial', () => this.tutorial.start()),
       tb('help', 'cmd.help', () => helpDialog(this), 'F1'),
       tb('info', 'cmd.about', () => aboutDialog(this)));
   }
@@ -226,7 +233,7 @@ class App {
       sc.append(h('div', { class: 'add-cat' }, title));
       const g = h('div', { class: 'add-grid' });
       for (const [type, icon, label, cls] of items) {
-        const b = h('div', { class: 'add-item ' + (cls || ''), 'data-tip': t('add.tip', { n: label }) }, ic(icon), h('span', {}, label));
+        const b = h('div', { class: 'add-item ' + (cls || ''), 'data-tip': t('add.tip', { n: label }), 'data-add': typeof type === 'string' ? type : icon }, ic(icon), h('span', {}, label));
         b.onclick = () => typeof type === 'function' ? type() : this.addObject(type);
         g.append(b);
       }
@@ -234,8 +241,8 @@ class App {
     };
     const P = (k) => [k, PRIM[k].icon, t(typeNameKey(k))];
     cat(t('add.shapes'), ['box', 'sphere', 'cylinder', 'cone', 'pyramid', 'torus', 'capsule', 'plane', 'disc', 'tube', 'ico', 'knot'].map(P));
-    cat(t('add.special'), [P('text'), P('stairs'), ['group', 'group', t('n.group')], ['joint', 'joint', t('n.joint')]]);
-    cat(t('add.lights'), [['sun', 'sun', t('n.sun')], ['point', 'point', t('n.point')], ['spot', 'spot', t('n.spot')], ['area', 'area', t('n.area')], ['hemi', 'hemi', t('n.hemi'), 'pro'], ['camera', 'camera', t('n.camera')]]);
+    cat(t('add.special'), [P('text'), P('rock'), [() => this.addObject('rock', { name: this.editor.uniqueName(t('n.asteroid')), params: Object.assign({ seed: 1 + Math.floor(Math.random() * 9999) }, ROCK_PRESETS.asteroid), mat: { color: '#8a8580', rough: 0.95 } }), 'asteroid', t('n.asteroid')], P('stairs'), ['group', 'group', t('n.group')], ['joint', 'joint', t('n.joint')]]);
+    cat(t('add.lights'), [['sun', 'sun', t('n.sun')], ['point', 'point', t('n.point')], ['spot', 'spot', t('n.spot')], ['area', 'area', t('n.area')], ['hemi', 'hemi', t('n.hemi'), 'pro'], ['camera', 'camera', t('n.camera')], [() => this.cmd('campath'), 'path', t('path.button'), 'wide']]);
     cat(t('add.import'), [[() => this.cmd('import'), 'import', t('add.model'), 'wide'], [() => this.importImagePlane(), 'image', t('add.imagePlane'), 'wide']]);
     p.append(sc);
   }
@@ -250,7 +257,7 @@ class App {
       obj.geometry.computeBoundingBox();
       const bb = obj.geometry.boundingBox;
       obj.position.set(Math.round(target.x * 2) / 2, -bb.min.y + (type === 'plane' || type === 'disc' ? 0.001 : 0), Math.round(target.z * 2) / 2);
-      if (type !== 'plane' && type !== 'disc') {
+      if (type !== 'plane' && type !== 'disc' && !(opts.mat && opts.mat.color)) {
         const palette = ['#5b9dff', '#ff7a6b', '#ffc04d', '#4fd1a5', '#b48cff', '#ff8fc8', '#69d7ff', '#e8edf5'];
         obj.userData.s3d.mat.color = palette[ed.objects().filter(o => MESH_TYPES.has(o.userData.s3d.type)).length % palette.length];
         ed.updateObj(obj);
@@ -277,7 +284,7 @@ class App {
     return obj;
   }
 
-  defaultScene() {
+  defaultScene(withCube = true) {
     const ed = this.editor;
     ed._muted++;
     const floor = ed.create('plane', { name: t('def.floor'), params: { w: 16, d: 16 }, mat: { color: '#b4bfcd', rough: 0.85 } });
@@ -288,7 +295,7 @@ class App {
     sun.position.set(-5, 8, 3);
     const cam = ed.create('camera', { name: t('n.camera') });
     cam.position.set(5.2, 3.2, 6.4);
-    [floor, cube, sun, cam].forEach(o => ed.root.add(o));
+    (withCube ? [floor, cube, sun, cam] : [floor, sun, cam]).forEach(o => ed.root.add(o));
     sun.updateMatrixWorld(true); sun.lookAt(0, 0, 0);
     cam.updateMatrixWorld(true); cam.lookAt(0, 0.5, 0);
     ed.render.camera = cam.userData.s3d.id;
@@ -296,7 +303,7 @@ class App {
     ed.filePath = null; ed.fileName = null;
     ed.applyWorld();
     ed.setFrame(0, { force: true });
-    ed.select([cube]);
+    ed.select(withCube ? [cube] : []);
     ed.emit('hierarchy');
     ed.resetHistory();
     ed.setDirty(false);
@@ -304,6 +311,18 @@ class App {
     this.viewport.orbit.target.set(0, 0.6, 0);
     this.viewport.orbit.update();
     this.timeline.fit();
+  }
+
+  /** fresh scene for the tutorial (asks to save first) */
+  async tutorialScene() {
+    if (!(await this.confirmDiscard())) return false;
+    this.editor.loadProject({ format: 'slaxx3d', objects: [] });
+    this.defaultScene(false);
+    this.editor.anim.end = this.editor.anim.fps * 8;
+    this.editor.emit('frame', 0);
+    this.timeline.fit();
+    this.updateTitle();
+    return true;
   }
 
   /* ---------------- commands ---------------- */
@@ -347,6 +366,8 @@ class App {
       case 'renderImage': imageDialog(this); break;
       case 'renderVideo': videoDialog(this); break;
       case 'help': helpDialog(this); break;
+      case 'campath': cameraPathDialog(this); break;
+      case 'tutorial': this.tutorial.start(); break;
     }
     this.updateToolbar();
   }

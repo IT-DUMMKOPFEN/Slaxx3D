@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { h, ic, numField, slider, colorField, selectField, toggle, textField, row, iconBtn, toast } from './dom.js';
 import { t } from '../i18n.js';
-import { PRIM } from '../core/geometry.js';
+import { PRIM, ROCK_PRESETS } from '../core/geometry.js';
 import { PRESETS, PROCEDURAL, proceduralDataURL, defaultMaterial } from '../core/materials.js';
 import { MESH_TYPES, LIGHT_TYPES, DEG, typeNameKey, isS3D } from '../core/objects.js';
 import { captureObject, clampJoint, hasKey } from '../core/animation.js';
 import { typeIcon } from './outliner.js';
+import { fontDialog } from './fontdlg.js';
 
 const TEX_NAMES = Object.keys(PROCEDURAL);
 const texCache = {};
@@ -37,7 +38,7 @@ export class Inspector {
   buildTabs() {
     this.tabs.innerHTML = '';
     const p = this.editor.primary;
-    const hasMat = this.editor.selection.some(o => MESH_TYPES.has(o.userData.s3d.type));
+    const hasMat = this.matMeshes().length > 0;
     const tabs = [['object', 'object', t('tab.object')], ['material', 'palette', t('tab.material')], ['world', 'world', t('tab.world')]];
     if (this.tab === 'material' && !hasMat) this.tab = p ? 'object' : this.tab;
     for (const [k, i, label] of tabs) {
@@ -49,6 +50,18 @@ export class Inspector {
   }
 
   showTab(k) { this.tab = k; this.build(); }
+
+  /** data-URL of a built-in procedural texture (cached) */
+  procTex(n) { if (!texCache[n]) texCache[n] = proceduralDataURL(n); return texCache[n]; }
+
+  /** meshes whose material is edited: selected meshes, or all meshes inside selected groups/joints */
+  matMeshes() {
+    const out = [];
+    for (const o of this.editor.selection) {
+      o.traverse(c => { if (c.userData && c.userData.s3d && MESH_TYPES.has(c.userData.s3d.type) && !out.includes(c)) out.push(c); });
+    }
+    return out;
+  }
 
   build() {
     const st = this.body.scrollTop;
@@ -184,11 +197,30 @@ export class Inspector {
   shapeSection(o) {
     const s = o.userData.s3d;
     const sec = h('div', { class: 'sec' }, h('div', { class: 'sec-title' }, t('insp.shape')));
+    if (s.type === 'rock') {
+      const chips = h('div', { class: 'chips', style: { marginBottom: '6px' } });
+      for (const k in ROCK_PRESETS) chips.append(h('button', { class: 'chip', type: 'button', onclick: () => { this.editObjs([o], () => { Object.assign(s.params, ROCK_PRESETS[k]); }, true, { update: 'geometry', key: false, label: 'shape' }); this.build(); } }, t('rock.' + k)));
+      sec.append(chips);
+    }
     for (const p of PRIM[s.type].params) {
       let ctl;
       const ch = (v, f) => this.editObjs([o], () => { s.params[p.k] = v; }, f, { update: 'geometry', key: false, label: 'shape' });
       if (p.type === 'text') ctl = textField({ value: s.params[p.k], onChange: ch });
-      else if (p.type === 'bool') ctl = toggle({ value: s.params[p.k], onChange: (v) => ch(v, true) });
+      else if (p.type === 'bool') {
+        if (p.k === 'bold' && s.params.font) continue; // only for the built-in font
+        ctl = toggle({ value: s.params[p.k], onChange: (v) => ch(v, true) });
+      }
+      else if (p.type === 'font') {
+        const f = s.params.font && this.editor.assets.fonts[s.params.font];
+        ctl = h('button', { class: 'btn sm full', type: 'button', style: { justifyContent: 'space-between' }, onclick: () => fontDialog(this.app, s.params.font, (id) => { this.editObjs([o], () => { s.params.font = id; }, true, { update: 'geometry', key: false, label: 'font' }); this.build(); }) },
+          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis' } }, f ? f.family + (f.style && f.style !== 'Regular' ? ' ' + f.style : '') : t('font.builtin')), ic('down'));
+      }
+      else if (p.type === 'seed') {
+        const nf = numField({ value: s.params[p.k], axis: 'd', label: '#', min: p.min, max: p.max, step: 1, int: true, prec: 0, onChange: ch });
+        const dice = h('button', { class: 'btn sm', type: 'button', 'data-tip': t('tip.reroll') }, ic('dice'), t('rock.reroll'));
+        dice.onclick = () => { const v = 1 + Math.floor(Math.random() * 99998); nf.set(v); ch(v, true); };
+        ctl = h('div', { class: 'ctl' }, nf, dice);
+      }
       else ctl = numField({ value: s.params[p.k], axis: 'd', label: '↔', min: p.min, max: p.max, step: p.step, int: p.int, prec: p.int ? 0 : 3, onChange: ch });
       const r = row(t(p.l), ctl);
       if (p.pro) r.classList.add('pro');
@@ -262,7 +294,8 @@ export class Inspector {
     sec.append(h('div', { class: 'keybar', style: { marginTop: '6px' } },
       h('button', { class: 'btn sm' + (active ? ' primary' : ''), onclick: () => { ed.render.camera = s.id; ed.commit('activecam'); ed.emit('hierarchy'); this.build(); vp.needsRender = true; } }, ic('check'), active ? t('insp.isActive') : t('insp.makeActive')),
       h('button', { class: 'btn sm', onclick: () => { ed.render.camera = s.id; vp.setView('camera'); } }, ic('camera'), t('insp.lookThrough')),
-      h('button', { class: 'btn sm', 'data-tip': t('tip.camFromView'), onclick: () => { const before = new Map([[o, captureObject(o)]]); if (vp.view === 'camera') vp.setView('persp', false); vp.cameraFromView(o); ed.autoKey([o], before); ed.commit('camview'); ed.emit('transform'); vp.needsRender = true; } }, ic('focus'), t('insp.camFromView'))));
+      h('button', { class: 'btn sm', 'data-tip': t('tip.camFromView'), onclick: () => { const before = new Map([[o, captureObject(o)]]); if (vp.view === 'camera') vp.setView('persp', false); vp.cameraFromView(o); ed.autoKey([o], before); ed.commit('camview'); this.app.emitTutorial('camview'); ed.emit('transform'); vp.needsRender = true; } }, ic('focus'), t('insp.camFromView'))));
+    sec.append(h('button', { class: 'btn sm full', style: { marginTop: '8px' }, 'data-tip': t('tip.campath'), onclick: () => this.app.cmd('campath') }, ic('path'), t('path.button')));
     const foc = row(t('insp.focus'), numField({ value: s.cam.focus, axis: 'd', label: '◎', min: 0.1, step: 0.25, prec: 2, onChange: (v, f) => ch(() => { s.cam.focus = v; }, f) }));
     foc.classList.add('pro');
     sec.append(foc, h('div', { class: 'note pro' }, t('insp.focusHint')));
@@ -306,6 +339,7 @@ export class Inspector {
     const kids = o.children.filter(isS3D).length;
     sec.append(h('div', { class: 'note' }, t('insp.children', { n: kids })));
     if (o.userData.s3d.type === 'group') sec.append(h('button', { class: 'btn sm', onclick: () => this.app.cmd('ungroup') }, ic('ungroup'), t('cmd.ungroup')));
+    if (this.matMeshes().length) sec.append(h('button', { class: 'btn sm full', style: { marginTop: '8px' }, onclick: () => this.showTab('material') }, ic('palette'), t('insp.editMaterialAll')));
     return sec;
   }
 
@@ -345,12 +379,14 @@ export class Inspector {
   /* ---------- material tab ---------- */
   buildMaterial() {
     const ed = this.editor, B = this.body;
-    const meshes = ed.selection.filter(o => MESH_TYPES.has(o.userData.s3d.type));
+    const meshes = this.matMeshes();
     if (!meshes.length) { B.append(h('div', { class: 'empty-insp' }, ic('palette'), t('insp.noMaterial'))); return; }
     const o = meshes.includes(ed.primary) ? ed.primary : meshes[0];
+    const fromGroup = !ed.selection.some(x => MESH_TYPES.has(x.userData.s3d.type));
     const m = o.userData.s3d.mat;
     const ch = (fn, f, label = 'material') => this.editObjs(meshes, (x) => fn(x.userData.s3d.mat), f, { update: true, label });
     B.append(h('div', { class: 'insp-head' }, ic('palette'), h('div', { style: { fontWeight: 700, fontSize: '15px' } }, meshes.length > 1 ? t('insp.multiMat', { n: meshes.length }) : (o.name || t(typeNameKey(o.userData.s3d.type))))));
+    if (fromGroup) B.append(h('div', { class: 'note' }, t('insp.groupMat')));
 
     // presets
     const pre = h('div', { class: 'sec' }, h('div', { class: 'sec-title' }, t('insp.presets')));
@@ -391,7 +427,7 @@ export class Inspector {
     for (const n of TEX_NAMES) {
       if (!texCache[n]) texCache[n] = proceduralDataURL(n);
       const it = h('div', { class: 'texitem' + (curName === 'proc:' + n ? ' active' : ''), style: { backgroundImage: `url(${texCache[n]})` } }, h('span', {}, t('tex.' + n)));
-      it.onclick = () => { const id = ed.addTexture('proc:' + n, texCache[n]); ch((mm) => { mm.map = id; if (mm.color === '#8fb6ff') mm.color = '#ffffff'; }, true); this.build(); };
+      it.onclick = () => { const id = ed.addTexture('proc:' + n, texCache[n]); ch((mm) => { mm.map = id; mm.color = '#ffffff'; }, true); this.build(); };
       grid.append(it);
     }
     // user images already in the project
@@ -407,9 +443,17 @@ export class Inspector {
     grid.append(up);
     tex.append(grid);
     if (m.map) {
-      tex.append(row(t('mat.repeat'), h('div', { class: 'vec', style: { gridTemplateColumns: '1fr 1fr' } },
+      // quick repeat for everyone: 1× … 8× plus a free number
+      const same = m.repeat[0] === m.repeat[1];
+      const chips = h('div', { class: 'chips rep-chips' });
+      const setRep = (n) => { ch((mm) => { mm.repeat = [n, n]; }, true); this.build(); };
+      for (let n = 1; n <= 8; n++) chips.append(h('button', { class: 'chip' + (same && m.repeat[0] === n ? ' active' : ''), type: 'button', onclick: () => setRep(n) }, n + '×'));
+      chips.append(numField({ value: same ? m.repeat[0] : m.repeat[0], axis: 'd', label: '×', min: 0.05, max: 1000, step: 1, prec: 2, onChange: (v, f) => { if (f) setRep(v); } }));
+      tex.append(h('div', { class: 'row', style: { alignItems: 'flex-start' } }, h('label', {}, t('mat.repeatHow')), h('div', { class: 'ctl' }, chips)));
+      tex.append(h('div', { class: 'note' }, t('mat.repeatHint')));
+      tex.append(row(t('mat.repeatUV'), h('div', { class: 'vec', style: { gridTemplateColumns: '1fr 1fr' } },
         numField({ value: m.repeat[0], axis: 'x', label: 'U', min: 0.01, max: 1000, step: 0.25, prec: 2, onChange: (v, f) => ch((mm) => { mm.repeat = [v, mm.repeat[1]]; }, f) }),
-        numField({ value: m.repeat[1], axis: 'y', label: 'V', min: 0.01, max: 1000, step: 0.25, prec: 2, onChange: (v, f) => ch((mm) => { mm.repeat = [mm.repeat[0], v]; }, f) }))));
+        numField({ value: m.repeat[1], axis: 'y', label: 'V', min: 0.01, max: 1000, step: 0.25, prec: 2, onChange: (v, f) => ch((mm) => { mm.repeat = [mm.repeat[0], v]; }, f) })), 'pro'));
       tex.append(row(t('mat.bump'), slider({ value: m.bump || 0, min: 0, max: 1, step: 0.01, onChange: (v, f) => ch((mm) => { mm.bump = v; }, f) })));
     }
     B.append(tex);

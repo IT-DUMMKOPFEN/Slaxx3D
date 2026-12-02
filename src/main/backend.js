@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { VideoEncoder, version } = require('./encoder.js');
+const { listFonts } = require('./fonts.js');
 
 const encoders = new Map();
 let encId = 0;
@@ -54,7 +55,8 @@ const ops = {
     if (enc) { encoders.delete(id); enc.cancel(); }
     return true;
   },
-  async ffmpegVersion() { return version(); }
+  async ffmpegVersion() { return version(); },
+  async listFonts() { return listFonts(); }
 };
 
 function cancelAll() { for (const [id, enc] of encoders) { enc.cancel(); encoders.delete(id); } }

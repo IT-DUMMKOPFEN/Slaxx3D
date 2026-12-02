@@ -24,7 +24,11 @@ export function helpDialog(app, start = 'start') {
     a.onclick = () => show(p.id);
     nav.append(a);
   }
-  modal({ title: t('help.title'), iconName: 'help', body: h('div', { class: 'help' }, nav, art), cls: 'xwide' }).el.querySelector('.modal-body').style.padding = '0';
+  const tut = h('a', { class: 'tut-link' }, ic('graduation'), t('cmd.tutorial'));
+  nav.prepend(tut);
+  const dlg = modal({ title: t('help.title'), iconName: 'help', body: h('div', { class: 'help' }, nav, art), cls: 'xwide' });
+  dlg.el.querySelector('.modal-body').style.padding = '0';
+  tut.onclick = () => { dlg.close(); app.tutorial.start(); };
   show(start);
 }
 
@@ -33,6 +37,7 @@ const COMPONENTS = [
   { n: 'three-mesh-bvh', v: '0.10.0', l: 'MIT', a: '© Garrett Johnson', u: 'https://github.com/gkjohnson/three-mesh-bvh', f: 'MIT-three-mesh-bvh.txt', d: 'comp.bvh' },
   { n: 'three-bvh-csg', v: '0.0.19', l: 'MIT', a: '© Garrett Johnson', u: 'https://github.com/gkjohnson/three-bvh-csg', f: 'MIT-three-bvh-csg.txt', d: 'comp.csg' },
   { n: 'three-gpu-pathtracer', v: '0.0.28', l: 'MIT', a: '© Garrett Johnson', u: 'https://github.com/gkjohnson/three-gpu-pathtracer', f: 'MIT-three-gpu-pathtracer.txt', d: 'comp.pt' },
+  { n: 'opentype.js', v: '1.3.4', l: 'MIT', a: '© Frederik De Bleser', u: 'https://github.com/opentypejs/opentype.js', f: 'MIT-opentype.js.txt', d: 'comp.opentype' },
   { n: 'Electron', v: '', l: 'MIT', a: '© GitHub Inc. / OpenJS Foundation', u: 'https://github.com/electron/electron', d: 'comp.electron' },
   { n: 'FFmpeg', v: '', l: 'GPL-3.0 (Build)', a: '© FFmpeg developers', u: 'https://ffmpeg.org', d: 'comp.ffmpeg' },
   { n: 'ffmpeg-static', v: '', l: 'GPL-3.0', a: '© Eugene Ware, Jannis R. (derhuerst)', u: 'https://github.com/eugeneware/ffmpeg-static', d: 'comp.ffstatic' },

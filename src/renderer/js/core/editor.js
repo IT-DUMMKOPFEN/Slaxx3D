@@ -6,6 +6,7 @@ import { geometryToData, dataToGeometry } from './geometry.js';
 import { Atmosphere, defaultWorld } from './atmosphere.js';
 import { evaluate, captureObject, setKey, removeKey, captureWorld, clampJoint } from './animation.js';
 import { forgetImage } from './materials.js';
+import { subsetFont, ensureFont } from './fonts.js';
 
 export const FORMAT = 'slaxx3d';
 export const FORMAT_VERSION = 1;
@@ -25,7 +26,7 @@ export class Editor extends EventTarget {
     this.root.name = '__root';
     this.scene.add(this.root);
     this.atmosphere = new Atmosphere(this.scene);
-    this.assets = { textures: {}, geometries: {} };
+    this.assets = { textures: {}, geometries: {}, fonts: {} };
     this.world = defaultWorld();
     this.anim = defaultAnim();
     this.render = defaultRender();
@@ -67,6 +68,29 @@ export class Editor extends EventTarget {
     const id = 't' + newId();
     this.assets.textures[id] = { name, url };
     return id;
+  }
+  /** font asset: { family, style, path } – returns id */
+  addFont(meta) {
+    for (const id in this.assets.fonts) {
+      const f = this.assets.fonts[id];
+      if ((meta.path && f.path === meta.path) || (!meta.path && f.family === meta.family && f.style === meta.style)) return id;
+    }
+    const id = 'f' + newId();
+    this.assets.fonts[id] = { family: meta.family, style: meta.style || 'Regular', path: meta.path || null, bytes: meta.bytes || null };
+    return id;
+  }
+  /** loads all font assets and rebuilds texts that use them */
+  async loadFonts() {
+    const ids = Object.keys(this.assets.fonts);
+    const res = await Promise.all(ids.map(id => ensureFont(id, this.assets.fonts[id])));
+    if (res.some(Boolean)) this.rebuildTexts();
+  }
+  rebuildTexts(fontId) {
+    this.forEachObject(o => {
+      const s = o.userData.s3d;
+      if (s.type === 'text' && (!fontId || s.params.font === fontId)) updateObject(o, this.assets, { geometry: true });
+    });
+    this.emit('hierarchy');
   }
   addGeometry(geometry) {
     const id = 'g' + newId();
@@ -199,7 +223,7 @@ export class Editor extends EventTarget {
 
   /* ---------- selection ---------- */
   select(objs, mode = 'set') {
-    objs = (objs || []).filter(Boolean);
+    objs = (objs || []).filter(o => o && isS3D(o) && this.isAncestor(this.root, o));
     if (mode === 'set') this.selection = objs.slice();
     else if (mode === 'add') { for (const o of objs) if (!this.selection.includes(o)) this.selection.push(o); }
     else if (mode === 'toggle') {
@@ -369,7 +393,19 @@ export class Editor extends EventTarget {
       (o.children || []).forEach(walk);
     };
     snap.objects.forEach(walk);
-    const assets = { textures: {}, geometries: {} };
+    const assets = { textures: {}, geometries: {}, fonts: {} };
+    const fontChars = {};
+    const walkF = (o) => {
+      if (o.type === 'text' && o.params && o.params.font) fontChars[o.params.font] = (fontChars[o.params.font] || '') + String(o.params.text || '');
+      (o.children || []).forEach(walkF);
+    };
+    snap.objects.forEach(walkF);
+    for (const id in fontChars) {
+      const f = this.assets.fonts[id];
+      if (!f) continue;
+      const data = subsetFont(id, fontChars[id]) || f.data || null;
+      assets.fonts[id] = { family: f.family, style: f.style, path: f.path, data };
+    }
     usedTex.forEach(id => { if (this.assets.textures[id]) assets.textures[id] = this.assets.textures[id]; });
     usedGeo.forEach(id => {
       const g = this.assets.geometries[id];
@@ -385,13 +421,16 @@ export class Editor extends EventTarget {
     this.assets.textures = {};
     for (const g in this.assets.geometries) this.assets.geometries[g].geometry.dispose();
     this.assets.geometries = {};
+    this.assets.fonts = {};
     const a = p.assets || {};
+    for (const id in a.fonts || {}) this.assets.fonts[id] = a.fonts[id];
     for (const id in a.textures || {}) { forgetImage(id); this.assets.textures[id] = a.textures[id]; }
     for (const id in a.geometries || {}) this.assets.geometries[id] = { geometry: dataToGeometry(a.geometries[id]), data: a.geometries[id] };
     this.selection = [];
     this.restore(p, false);
     this.resetHistory();
     this.setDirty(false);
+    this.loadFonts();
   }
 }
 

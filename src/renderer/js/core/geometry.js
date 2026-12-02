@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
 import { FontLoader } from 'three/addons/loaders/FontLoader.js';
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { getFont } from './fonts.js';
 
 const fonts = {};
 export async function loadFonts() {
@@ -85,14 +88,97 @@ export const PRIM = {
     { k: 'sh', l: 'p.stepHeight', d: 0.2, min: 0.01, max: 10, step: 0.05 },
     { k: 'sd', l: 'p.stepDepth', d: 0.3, min: 0.01, max: 10, step: 0.05 }
   ] },
+  rock: { icon: 'rock', params: [
+    { k: 'r', l: 'p.size', d: 0.6, min: 0.01, max: 1000, step: 0.05 },
+    { k: 'n', l: 'p.corners', d: 14, min: 4, max: 300, step: 1, int: true },
+    { k: 'irr', l: 'p.irregular', d: 0.35, min: 0, max: 0.9, step: 0.01 },
+    { k: 'sx', l: 'p.stretchX', d: 1.15, min: 0.1, max: 10, step: 0.05 },
+    { k: 'sy', l: 'p.stretchY', d: 0.8, min: 0.1, max: 10, step: 0.05 },
+    { k: 'sz', l: 'p.stretchZ', d: 1, min: 0.1, max: 10, step: 0.05 },
+    { k: 'craters', l: 'p.craters', d: 0, min: 0, max: 40, step: 1, int: true },
+    { k: 'cdepth', l: 'p.craterDepth', d: 0.12, min: 0, max: 0.5, step: 0.01, pro: true },
+    { k: 'bumps', l: 'p.bumps', d: 0, min: 0, max: 1, step: 0.01 },
+    { k: 'seed', l: 'p.seed', d: 1, min: 1, max: 99999, step: 1, int: true, type: 'seed' },
+    { k: 'smooth', l: 'p.smoothRock', d: false, type: 'bool' }
+  ] },
   text: { icon: 'text', params: [
     { k: 'text', l: 'p.text', d: 'Slaxx3D', type: 'text' },
+    { k: 'font', l: 'p.font', d: '', type: 'font' },
     { k: 'size', l: 'p.size', d: 0.6, min: 0.01, max: 100, step: 0.05 },
     { k: 'depth', l: 'p.depth', d: 0.15, min: 0, max: 100, step: 0.05 },
     { k: 'bevel', l: 'p.bevel', d: 0.02, min: 0, max: 10, step: 0.005 },
     { k: 'bold', l: 'p.bold', d: true, type: 'bool' }
   ] }
 };
+
+/* rock presets */
+export const ROCK_PRESETS = {
+  pebble: { n: 30, irr: 0.15, sx: 1.3, sy: 0.6, sz: 1, craters: 0, bumps: 0, smooth: true },
+  stone: { n: 14, irr: 0.35, sx: 1.15, sy: 0.8, sz: 1, craters: 0, bumps: 0, smooth: false },
+  boulder: { n: 40, irr: 0.25, sx: 1.2, sy: 0.9, sz: 1.05, craters: 0, bumps: 0.25, smooth: false },
+  crystal: { n: 8, irr: 0.6, sx: 0.6, sy: 1.8, sz: 0.6, craters: 0, bumps: 0, smooth: false },
+  asteroid: { n: 60, irr: 0.3, sx: 1.35, sy: 0.85, sz: 1, craters: 9, cdepth: 0.14, bumps: 0.35, smooth: false }
+};
+
+function rand(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+function randDir(r) { const u = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - u * u); return new THREE.Vector3(q * Math.cos(a), u, q * Math.sin(a)); }
+
+function rockGeometry(p) {
+  const r = rand(p.seed | 0);
+  const n = Math.max(4, Math.round(p.n));
+  const pts = [];
+  // Fibonacci-like distribution + jitter → evenly spread corners
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n * 2, rad = Math.sqrt(1 - y * y), th = i * 2.399963 + r() * 0.9;
+    const d = new THREE.Vector3(Math.cos(th) * rad, y, Math.sin(th) * rad).add(randDir(r).multiplyScalar(0.35 / Math.sqrt(n / 8))).normalize();
+    pts.push(d.multiplyScalar(1 - p.irr * r()));
+  }
+  let g = new ConvexGeometry(pts);
+  if (p.craters > 0 || p.bumps > 0) {
+    // project a fine sphere onto the hull, then dig craters / add bumps (non-convex)
+    const hull = g.attributes.position, faces = [];
+    for (let i = 0; i < hull.count; i += 3) {
+      const a = new THREE.Vector3().fromBufferAttribute(hull, i), b = new THREE.Vector3().fromBufferAttribute(hull, i + 1), c = new THREE.Vector3().fromBufferAttribute(hull, i + 2);
+      const nn = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+      faces.push([nn, nn.dot(a)]);
+    }
+    const fine = mergeVertices(new THREE.IcosahedronGeometry(1, 5).deleteAttribute('normal').deleteAttribute('uv'));
+    const pos = fine.attributes.position;
+    const craters = [];
+    for (let i = 0; i < p.craters; i++) craters.push({ c: randDir(r), a: 0.15 + r() * 0.35, d: p.cdepth * (0.5 + r()) });
+    const freqs = [new THREE.Vector3(r(), r(), r()).multiplyScalar(6), new THREE.Vector3(r(), r(), r()).multiplyScalar(13)];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).normalize();
+      let t = Infinity;
+      for (const [nn, dd] of faces) { const den = nn.dot(v); if (den > 1e-6) t = Math.min(t, dd / den); }
+      if (!isFinite(t)) t = 1;
+      let k = 1;
+      for (const cr of craters) {
+        const ang = Math.acos(Math.min(1, Math.max(-1, v.dot(cr.c))));
+        const x = ang / cr.a;
+        if (x < 1) k -= cr.d * (1 - x * x);
+        else if (x < 1.35) k += cr.d * 0.35 * Math.sin((x - 1) / 0.35 * Math.PI);
+      }
+      if (p.bumps > 0) k += p.bumps * 0.06 * (Math.sin(v.dot(freqs[0]) * 3.1) * Math.cos(v.y * 7.3 + v.x * 2.1) + 0.6 * Math.sin(v.dot(freqs[1]) * 4.7));
+      v.multiplyScalar(t * Math.max(0.2, k));
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    g = fine;
+  }
+  g.scale(p.r * p.sx, p.r * p.sy, p.r * p.sz);
+  if (p.smooth) { g = mergeVertices(g.index ? g : (g.deleteAttribute('normal'), g), 1e-4); g.computeVertexNormals(); }
+  else { g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); }
+  // simple box-projected UVs so textures work
+  const P = g.attributes.position, N = g.attributes.normal, uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) {
+    const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
+    const [a, b] = ny >= nx && ny >= nz ? [P.getX(i), P.getZ(i)] : nx >= nz ? [P.getZ(i), P.getY(i)] : [P.getX(i), P.getY(i)];
+    uv[i * 2] = a / (p.r * 2) + 0.5; uv[i * 2 + 1] = b / (p.r * 2) + 0.5;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
 
 export function defaultParams(type) {
   const def = PRIM[type];
@@ -147,8 +233,9 @@ export function buildGeometry(type, p) {
     case 'ico': g = new THREE.IcosahedronGeometry(p.r, p.detail); break;
     case 'tube': g = tubeGeometry(p.ro, p.ri, p.h, p.seg); break;
     case 'stairs': g = stairsGeometry(p.n, p.w, p.sh, p.sd); break;
+    case 'rock': g = rockGeometry(p); break;
     case 'text': {
-      const font = p.bold ? fonts.bold : fonts.regular;
+      const font = getFont(p.font) || (p.bold ? fonts.bold : fonts.regular);
       const txt = (p.text == null || p.text === '') ? ' ' : String(p.text);
       g = new TextGeometry(txt, {
         font, size: p.size, depth: p.depth, curveSegments: 6,

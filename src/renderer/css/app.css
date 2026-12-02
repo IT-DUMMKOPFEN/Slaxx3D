@@ -368,3 +368,47 @@ select option { background: var(--panel); color: var(--text); }
 .splash img { width: 120px; height: 120px; border-radius: 24px; box-shadow: 0 10px 40px var(--accent-glow); }
 .splash .t { font-size: 13px; color: var(--text3); letter-spacing: 1px; }
 .splash.out { opacity: 0; pointer-events: none; }
+
+.rep-chips .chip { min-width: 36px; justify-content: center; }
+.rep-chips .num { flex: 0 0 70px; }
+.font-list { margin-top: 10px; max-height: 52vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.font-item { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.font-item:last-child { border-bottom: 0; }
+.font-item:hover { background: var(--panel2); }
+.font-item.active { background: var(--panel3); box-shadow: inset 3px 0 0 var(--accent); }
+.font-item span { color: var(--text3); font-size: 12px; }
+.path-dlg { display: grid; grid-template-columns: 1fr 330px; gap: 20px; }
+.path-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.path-card { border: 1px solid var(--line); background: var(--bg2); border-radius: 10px; padding: 8px; cursor: pointer; text-align: center; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.path-card:hover { border-color: var(--accent2); }
+.path-card.active { border-color: var(--accent); background: var(--panel3); box-shadow: 0 0 0 1px var(--accent), 0 0 14px var(--accent-glow); }
+.path-card svg { width: 56px; height: 36px; color: var(--accent2); }
+.path-card .ic { width: 28px; height: 28px; color: var(--key); margin: 4px 0; }
+.path-card b { font-size: 12.5px; }
+.path-card small { color: var(--text3); font-size: 10.5px; line-height: 1.3; }
+.path-card .ibtn { position: absolute; top: 2px; right: 2px; }
+.path-params { border-left: 1px solid var(--line); padding-left: 18px; }
+/* tutorial */
+.tut { position: fixed; left: 300px; bottom: 250px; width: 430px; z-index: 850; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; box-shadow: var(--shadow), 0 0 0 4px var(--accent-glow); display: flex; flex-direction: column; overflow: hidden; animation: pop .2s ease; }
+.tut.tut-pop { animation: tutpop .45s ease; }
+@keyframes tutpop { 40% { transform: scale(1.03); box-shadow: var(--shadow), 0 0 0 8px rgba(58, 210, 159, .45); } }
+.tut-head { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px; background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; font-weight: 700; font-size: 12px; letter-spacing: .5px; cursor: move; }
+.tut-head .ic { width: 18px; height: 18px; }
+.tut-head .grow { flex: 1; }
+.tut-head .ibtn { color: #fff; }
+.tut-prog { height: 4px; background: var(--bg2); }
+.tut-prog > div { height: 100%; background: var(--ok); transition: width .3s; }
+.tut-body { padding: 12px 16px 6px; max-height: 46vh; overflow-y: auto; user-select: text; }
+.tut-title { display: flex; align-items: center; gap: 9px; font-size: 15.5px; font-weight: 700; margin-bottom: 8px; }
+.tut-title .ic { width: 22px; height: 22px; color: var(--accent2); }
+.tut-text { line-height: 1.55; font-size: 13px; color: var(--text); }
+.tut-text ul { padding-left: 18px; margin: 6px 0; }
+.tut-text kbd { background: var(--panel2); border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font-size: 11px; font-family: inherit; }
+.tut-status { margin-top: 10px; font-weight: 700; font-size: 12.5px; color: var(--text3); }
+.tut-status.ok { color: var(--ok); }
+.tut-foot { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg2); align-items: center; }
+.tut-foot .grow { flex: 1; }
+.tut-hl { outline: 3px solid var(--warn) !important; outline-offset: 2px; border-radius: 10px; animation: tuthl 1.2s ease-in-out infinite; position: relative; z-index: 5; }
+@keyframes tuthl { 50% { outline-color: rgba(255, 181, 71, .25); } }
+.help nav a.tut-link { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #fff; margin-bottom: 8px; }
+.help nav a.tut-link .ic { color: #fff; }
