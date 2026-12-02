@@ -42,6 +42,8 @@ const COMPONENTS = [
   { n: 'FFmpeg', v: '', l: 'GPL-3.0 (Build)', a: '© FFmpeg developers', u: 'https://ffmpeg.org', d: 'comp.ffmpeg' },
   { n: 'ffmpeg-static', v: '', l: 'GPL-3.0', a: '© Eugene Ware, Jannis R. (derhuerst)', u: 'https://github.com/eugeneware/ffmpeg-static', d: 'comp.ffstatic' },
   { n: 'electron-builder', v: '', l: 'MIT', a: '© Loopline Systems', u: 'https://github.com/electron-userland/electron-builder', d: 'comp.builder' },
+  { n: 'KayKit (10 Pakete, 903 Modelle)', v: '', l: 'CC0', a: '© Kay Lousberg (kaylousberg.com)', u: 'https://github.com/KayKit-Game-Assets', f: 'CC0-KayKit.txt', d: 'comp.kaykit' },
+  { n: 'Kenney Starter Kits (75 Modelle)', v: '', l: 'MIT / CC0', a: '© Kenney (kenney.nl)', u: 'https://github.com/KenneyNL', f: 'MIT-Kenney-Starter-Kits.txt', d: 'comp.kenney' },
   { n: 'Inter (Font)', v: '', l: 'SIL OFL 1.1', a: '© The Inter Project Authors (Rasmus Andersson)', u: 'https://github.com/rsms/inter', f: 'OFL-inter.txt', d: 'comp.inter' },
   { n: 'Droid Sans (3D-Text)', v: '', l: 'Apache-2.0', a: '© The Android Open Source Project', u: 'https://github.com/mrdoob/three.js/tree/dev/examples/fonts/droid', f: 'Apache-2.0-droid-fonts-NOTICE.txt', d: 'comp.droid' }
 ];

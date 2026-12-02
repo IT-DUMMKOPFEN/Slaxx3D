@@ -123,6 +123,8 @@ export const HELP = {
 <div class="tip">„Auf den Boden“ setzt ein Objekt genau auf die Bodenebene.</div>
 <h3>Steine und Asteroiden</h3>
 <p>Der Grundkörper <b>Stein</b> ist ein kantiger Brocken. Mit <b>Ecken</b> bestimmst du, wie viele Ecken (und damit Kanten) er hat: 4–8 ergibt scharfe Kristalle, 15–40 typische Steine, 60+ runde Felsen. <b>Unregelmäßig</b>, <b>Streckung X/Y/Z</b>, <b>Krater</b> und <b>Zerklüftung</b> formen ihn weiter, und <b>Würfeln</b> erzeugt eine neue Zufallsform. Die Vorlagen Kiesel, Stein, Felsbrocken, Kristall und Asteroid sind ein guter Start.</p>
+<h3>Modell-Bibliothek</h3>
+<p>Unter <b>Hinzufügen → Modell-Bibliothek</b> findest du fast 1000 fertige Modelle mit Vorschaubild: Möbel, Küche, Stadt, Weltraum, Halloween, Dungeon, Mittelalter, Figuren, Fahrzeuge und mehr. Suche oben (deutsch oder englisch), links nach Paket filtern, ein Klick fügt das Modell in der Mitte der Ansicht ein. Alle Modelle sind frei (CC0 bzw. MIT) und funktionieren ohne Internet; sie dürfen auch in eigenen Bildern und Filmen verwendet werden.</p>
 <h3>3D-Text mit eigenen Schriften</h3>
 <p>Beim Objekt <b>Text</b> wählst du unter <b>Schrift</b> jede installierte Schrift deines Computers (Windows, macOS, Linux) oder lädst eine TTF/OTF-Datei. Die benutzten Buchstaben werden im Projekt gespeichert – so sieht dein Text auch auf anderen Computern richtig aus.</p>` },
     { id: 'joints', icon: 'joint', title: 'Gelenke', html: `
@@ -258,6 +260,8 @@ export const HELP = {
 <div class="tip">“Drop to ground” places an object exactly on the ground plane.</div>
 <h3>Rocks and asteroids</h3>
 <p>The <b>Rock</b> primitive is an edgy chunk. <b>Corners</b> sets how many corners (and therefore edges) it has: 4–8 gives sharp crystals, 15–40 typical stones, 60+ round boulders. <b>Irregular</b>, <b>Stretch X/Y/Z</b>, <b>Craters</b> and <b>Ruggedness</b> shape it further, and <b>Re-roll</b> creates a new random shape. The presets pebble, stone, boulder, crystal and asteroid are a good start.</p>
+<h3>Model library</h3>
+<p><b>Add → Model library</b> holds almost 1000 ready-made models with preview images: furniture, kitchen, city, space, Halloween, dungeon, medieval, characters, vehicles and more. Search at the top, filter by pack on the left, and one click inserts the model at the centre of the view. All models are free (CC0 or MIT), work offline and may be used in your own images and films.</p>
 <h3>3D text with your own fonts</h3>
 <p>For a <b>Text</b> object, pick any font installed on your computer (Windows, macOS, Linux) under <b>Font</b>, or load a TTF/OTF file. The letters you use are stored in the project, so your text looks right on other computers too.</p>` },
     { id: 'joints', icon: 'joint', title: 'Joints', html: `

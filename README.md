@@ -14,6 +14,7 @@ Frei für alle (GPL-3.0). Für Windows, macOS (Apple Silicon) und Linux (AppImag
 - **Modellieren aus Grundkörpern:** Würfel (auch abgerundet), Kugel, Zylinder, Kegel, Pyramide, Ring, Kapsel, Fläche, Scheibe, Rohr, Ikosaeder, Knoten, Treppe und 3D-Text. Alle Maße bleiben jederzeit änderbar.
 - **Steine & Asteroiden:** kantige Brocken mit einstellbarer Anzahl an Ecken, Unregelmäßigkeit, Streckung, Kratern und Zerklüftung, dazu Zufallsform per Würfeln und die Vorlagen Kiesel, Stein, Felsbrocken, Kristall und Asteroid.
 - **3D-Text mit Systemschriften:** jede installierte Schrift (Windows, macOS, Linux) oder eine eigene TTF/OTF-Datei. Die benutzten Zeichen werden im Projekt mitgespeichert.
+- **Modell-Bibliothek mit 978 freien Modellen** und Vorschaubildern (KayKit, CC0 · Kenney Starter Kits, MIT/CC0): Möbel, Restaurant, Stadt, Weltraum, Halloween, Dungeon, Mittelalter-Hexfelder, Figuren, Fahrzeuge. Suche auf Deutsch und Englisch, funktioniert offline.
 - **Kombinieren:** gruppieren, unterordnen (Drag & Drop im Szenenbaum) und **zusammenlegen** per Boolescher Operation (Vereinen, Abziehen, Schnittmenge).
 - **Gelenke:** Scharnier (1 Achse), Kugelgelenk und fest, jeweils mit Winkelgrenzen. Gelenkketten für Arme, Beine, Roboter und Türen. Mit dem Drehpunkt-Modus lässt sich der Drehpunkt verschieben, ohne die Teile zu bewegen.
 - **Material & Texturen:** Vorlagen (Kunststoff, Metall, Chrom, Gold, Glas, Gummi, Lack, Leuchtend …), Metall/Rauheit/Glas/Leuchten, eingebaute Muster (Holz, Marmor, Stein, Gras, Ziegel, Schachbrett …) oder eigene Bilder. Wie oft die Textur wiederholt wird, wählst du per Klick (1×–8× oder eigene Zahl), dazu Relief. Bei Gruppen gilt das Material für alle enthaltenen Körper.
@@ -87,6 +88,8 @@ Objekttypen: `box sphere cylinder cone pyramid torus knot capsule plane disc ico
 | [electron-builder](https://github.com/electron-userland/electron-builder) | MIT |
 | [Inter](https://github.com/rsms/inter) (Schrift der Oberfläche) | SIL OFL 1.1 |
 | Droid Sans (Schrift für 3D-Text, aus three.js) | Apache-2.0 |
+| [KayKit](https://github.com/KayKit-Game-Assets) von Kay Lousberg – 10 Pakete, 903 Modelle | CC0 |
+| [Kenney Starter Kits](https://github.com/KenneyNL) – 5 Pakete, 75 Modelle | MIT / CC0 (Mini Arena) |
 
 Die Lizenztexte liegen im Ordner [`licenses/`](licenses) und sind in der App unter **Info** einsehbar. Icons, Logo, prozedurale Texturen und Oberfläche sind eigene Arbeit.
 
@@ -96,4 +99,4 @@ Slaxx3D selbst steht unter der **GNU General Public License v3.0 oder neuer**, s
 
 ### English
 
-Slaxx3D is a free, simple 3D modeling and animation program for Windows, macOS (Apple Silicon) and Linux. You build scenes from primitives, combine them (groups, booleans), add joints, materials, textures, lights, sky and fog, and animate everything with keyframes. Export to PNG (with size presets), MP4, stereo 3D (anaglyph red/cyan and red/green, side-by-side, top/bottom) and GLB/glTF/OBJ/STL for Blender. It has its own `.s3d` project format, beginner and pro modes, day and night themes, and German/English UI and help, including a short history of 3D graphics. Licensed under GPL-3.0. *Done by IT-DUMMKOPFEN.*
+Slaxx3D is a free, simple 3D modeling and animation program for Windows, macOS (Apple Silicon) and Linux. You build scenes from primitives, combine them (groups, booleans), add joints, materials, textures, lights, sky and fog, and animate everything with keyframes. Export to PNG (with size presets), MP4, stereo 3D (anaglyph red/cyan and red/green, side-by-side, top/bottom) and GLB/glTF/OBJ/STL for Blender. A built-in library offers 978 free models (KayKit CC0, Kenney MIT/CC0) with preview images. It has its own `.s3d` project format, beginner and pro modes, day and night themes, and German/English UI and help, including a short history of 3D graphics. Licensed under GPL-3.0. *Done by IT-DUMMKOPFEN.*

@@ -75,6 +75,8 @@ function convertTree(root, editor, baseName) {
         if (url) {
           d.mat.map = editor.addTexture((srcMat.map.name || baseName) + '', url);
           d.mat.repeat = [srcMat.map.repeat.x, srcMat.map.repeat.y];
+          if (srcMat.map.offset.x || srcMat.map.offset.y) d.mat.offset = [srcMat.map.offset.x, srcMat.map.offset.y];
+          if (srcMat.map.flipY === false) d.mat.flipY = false;
         }
       }
       if (!d.name) d.name = baseName;
@@ -110,6 +112,16 @@ export async function importModel(name, bytes, editor) {
     root.add(m);
   } else throw new Error('format');
 
+  return finishImport(root, baseName, editor);
+}
+
+/** loads a glTF/GLB from a URL (library) – external .bin files and textures are resolved relative to it */
+export async function importModelURL(url, name, editor) {
+  const gltf = await new GLTFLoader().loadAsync(url);
+  return finishImport(gltf.scene, name, editor);
+}
+
+function finishImport(root, baseName, editor) {
   // normalize size + put on ground
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
@@ -124,13 +136,19 @@ export async function importModel(name, bytes, editor) {
   const c = b2.getCenter(new THREE.Vector3());
   root.position.x -= c.x; root.position.z -= c.z; root.position.y -= b2.min.y;
   const data = convertTree(wrap, editor, baseName);
-  // flatten single-child wrappers
+  // collapse chains of single-child groups (keeps the combined transform) → simple objects in the scene tree
+  const mat = (x) => new THREE.Matrix4().compose(new THREE.Vector3().fromArray(x.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(x.rot[0] * DEG, x.rot[1] * DEG, x.rot[2] * DEG)), new THREE.Vector3().fromArray(x.scl));
   let d = data;
-  while (d.type === 'group' && d.children && d.children.length === 1 && d.children[0].type === 'group') {
+  while (d.type === 'group' && d.children && d.children.length === 1) {
     const ch = d.children[0];
-    if (ch.pos.some(v => Math.abs(v) > 1e-6) || ch.rot.some(v => Math.abs(v) > 1e-6) || ch.scl.some(v => Math.abs(v - 1) > 1e-6)) break;
-    d.children = ch.children;
+    const m = mat(d).multiply(mat(ch));
+    const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    m.decompose(p, q, sc);
+    const e = new THREE.Euler().setFromQuaternion(q);
+    d = Object.assign({}, ch, { name: d.name || ch.name, pos: p.toArray(), rot: [e.x / DEG, e.y / DEG, e.z / DEG], scl: sc.toArray() });
   }
+  const strip = (x) => { (x.children || []).forEach(strip); if (x.children && !x.children.length) delete x.children; };
+  strip(d);
   return d;
 }
 

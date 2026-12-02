@@ -166,14 +166,16 @@ export function applyMaterial(mesh, m, assets) {
   mat.side = m.double ? THREE.DoubleSide : THREE.FrontSide;
 
   const texId = m.map || null;
-  if (texId !== (mat.userData.texId || null)) {
-    mat.userData.texId = texId;
+  const texKey = texId ? texId + (m.flipY === false ? ':nf' : '') : null;
+  if (texKey !== (mat.userData.texId || null)) {
+    mat.userData.texId = texKey;
     if (mat.map) { mat.map.dispose(); mat.map = null; }
     if (mat.bumpMap) { mat.bumpMap = null; }
     mat.needsUpdate = true;
     if (texId && assets.textures[texId]) {
       const tex = new THREE.Texture();
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = m.flipY !== false;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.anisotropy = 8;
       mat.map = tex;
@@ -187,6 +189,7 @@ export function applyMaterial(mesh, m, assets) {
   }
   if (mat.map) {
     mat.map.repeat.set(m.repeat ? m.repeat[0] : 1, m.repeat ? m.repeat[1] : 1);
+    mat.map.offset.set(m.offset ? m.offset[0] : 0, m.offset ? m.offset[1] : 0);
     const wantBump = (m.bump || 0) > 0;
     if (wantBump && mat.bumpMap !== mat.map) { mat.bumpMap = mat.map; mat.needsUpdate = true; }
     if (!wantBump && mat.bumpMap) { mat.bumpMap = null; mat.needsUpdate = true; }

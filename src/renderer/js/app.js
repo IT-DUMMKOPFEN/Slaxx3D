@@ -18,6 +18,7 @@ import { Timeline } from './ui/timeline.js';
 import { Preview } from './ui/preview.js';
 import { imageDialog, videoDialog, modelDialog } from './ui/exportdlg.js';
 import { cameraPathDialog } from './ui/campathdlg.js';
+import { libraryDialog } from './ui/librarydlg.js';
 import { Tutorial } from './ui/tutorial.js';
 import { helpDialog, aboutDialog, settingsDialog, shortcutsDialog } from './ui/dialogs.js';
 import { FrameRenderer, pixelsToPNG } from './render/engine.js';
@@ -240,6 +241,7 @@ class App {
       sc.append(g);
     };
     const P = (k) => [k, PRIM[k].icon, t(typeNameKey(k))];
+    cat(t('lib.title'), [[() => this.cmd('library'), 'layers', t('lib.open'), 'lib-btn']]);
     cat(t('add.shapes'), ['box', 'sphere', 'cylinder', 'cone', 'pyramid', 'torus', 'capsule', 'plane', 'disc', 'tube', 'ico', 'knot'].map(P));
     cat(t('add.special'), [P('text'), P('rock'), [() => this.addObject('rock', { name: this.editor.uniqueName(t('n.asteroid')), params: Object.assign({ seed: 1 + Math.floor(Math.random() * 9999) }, ROCK_PRESETS.asteroid), mat: { color: '#8a8580', rough: 0.95 } }), 'asteroid', t('n.asteroid')], P('stairs'), ['group', 'group', t('n.group')], ['joint', 'joint', t('n.joint')]]);
     cat(t('add.lights'), [['sun', 'sun', t('n.sun')], ['point', 'point', t('n.point')], ['spot', 'spot', t('n.spot')], ['area', 'area', t('n.area')], ['hemi', 'hemi', t('n.hemi'), 'pro'], ['camera', 'camera', t('n.camera')], [() => this.cmd('campath'), 'path', t('path.button'), 'wide']]);
@@ -367,6 +369,7 @@ class App {
       case 'renderVideo': videoDialog(this); break;
       case 'help': helpDialog(this); break;
       case 'campath': cameraPathDialog(this); break;
+      case 'library': libraryDialog(this); break;
       case 'tutorial': this.tutorial.start(); break;
     }
     this.updateToolbar();
@@ -449,7 +452,7 @@ class App {
       items.push({ title: t('ui.add') });
       for (const k of ['box', 'sphere', 'cylinder', 'plane', 'text']) items.push({ icon: PRIM[k].icon, label: t(typeNameKey(k)), action: () => this.addObject(k) });
       items.push({ icon: 'point', label: t('n.point'), action: () => this.addObject('point') });
-      items.push('-', { icon: 'import', label: t('cmd.import'), action: () => this.cmd('import') });
+      items.push('-', { icon: 'layers', label: t('lib.open'), action: () => this.cmd('library') }, { icon: 'import', label: t('cmd.import'), action: () => this.cmd('import') });
     }
     showMenu(x, y, items);
   }

@@ -1,6 +1,12 @@
 /* Slaxx3D – translations (Deutsch / English). Done by IT-DUMMKOPFEN – GPL-3.0-or-later */
 
 const DE = {
+  'lib.title': 'Modell-Bibliothek', 'lib.open': 'Modell-Bibliothek (978 Modelle)', 'lib.search': 'In {n} Modellen suchen … (z. B. Tisch, Baum, Ritter)', 'lib.all': 'Alle Modelle',
+  'lib.none': 'Nichts gefunden.', 'lib.license': 'Lizenz', 'lib.free': 'Alle Modelle sind frei: CC0 (gemeinfrei) von Kay Lousberg (KayKit) und CC0/MIT von Kenney – auch für kommerzielle Projekte.',
+  'lib.added': '{n} eingefügt', 'lib.hint': 'Klick = in die Szene einfügen. Das Fenster bleibt offen.',
+  'lib.pack.furniture': 'Möbel', 'lib.pack.restaurant': 'Restaurant & Küche', 'lib.pack.city': 'Stadt', 'lib.pack.space': 'Weltraum-Basis', 'lib.pack.halloween': 'Halloween',
+  'lib.pack.prototype': 'Prototyp-Bausteine', 'lib.pack.dungeon': 'Verlies (Dungeon)', 'lib.pack.medieval': 'Mittelalter (Hex)', 'lib.pack.adventurers': 'Abenteurer', 'lib.pack.skeletons': 'Skelette',
+  'lib.pack.kplatformer': 'Jump & Run', 'lib.pack.kfps': 'Shooter-Bausatz', 'lib.pack.kcity': 'Stadt-Bausatz', 'lib.pack.kracing': 'Rennstrecke', 'lib.pack.karena': 'Mini-Arena',
   'cmd.tutorial': 'Tutorial: Tisch mit Kerze', 'tut.title': 'Tutorial', 'tut.step': 'Schritt {i} von {n}', 'tut.done': 'Erledigt – super!', 'tut.waiting': 'Wartet auf dich …',
   'tut.back': 'Zurück', 'tut.showMe': 'Zeig’s mir', 'tut.next': 'Weiter', 'tut.skip': 'Überspringen', 'tut.finish': 'Fertig',
   'path.title': 'Kamerafahrten', 'path.presets': 'Vorlagen', 'path.own': 'Eigene Kamerafahrten', 'path.settings': 'Einstellungen', 'path.apply': 'Kamerafahrt anwenden',
@@ -133,13 +139,19 @@ const DE = {
   'about.sourcesText': 'Alle eingebundenen Bibliotheken stammen aus ihren offiziellen GitHub-Repositories (siehe oben). Die Hilfe-Texte zur Geschichte der 3D-Grafik beruhen auf allgemein bekannten Fakten der Computergrafik-Geschichte. Icons, Logo, Prozedurale Texturen und Oberfläche: eigene Arbeit (GPL-3.0).',
   'comp.three': '3D-Engine (WebGL)', 'comp.bvh': 'Schnelle Strahltests', 'comp.csg': 'Boolesche Operationen (Vereinen/Abziehen)', 'comp.pt': 'Pathtracer (fotorealistisches Rendern)',
   'comp.electron': 'Desktop-App für Windows, macOS und Linux', 'comp.ffmpeg': 'Video-Kodierung (MP4/H.264)', 'comp.ffstatic': 'FFmpeg-Programmdateien', 'comp.builder': 'Erstellen der Installationspakete',
-  'comp.inter': 'Schrift der Oberfläche', 'comp.opentype': 'Systemschriften für 3D-Text lesen', 'comp.droid': 'Schrift für 3D-Text',
+  'comp.inter': 'Schrift der Oberfläche', 'comp.opentype': 'Systemschriften für 3D-Text lesen', 'comp.kaykit': 'Modelle der Bibliothek (Möbel, Küche, Stadt, Weltraum, Halloween, Verlies, Mittelalter, Figuren)', 'comp.kenney': 'Modelle der Bibliothek (Jump & Run, Shooter, Stadt, Rennstrecke, Mini-Arena)', 'comp.droid': 'Schrift für 3D-Text',
   'set.lang': 'Sprache', 'set.theme': 'Erscheinungsbild', 'set.night': 'Nacht (dunkel)', 'set.day': 'Tag (hell)', 'set.mode': 'Modus', 'set.tipDelay': 'Tooltip-Verzögerung',
   'set.autosave': 'Automatische Sicherung', 'set.autosaveHint': 'Sichert ungespeicherte Arbeit alle 90 Sekunden, damit nach einem Absturz nichts verloren geht.',
   'set.vpQuality': 'Qualität der Ansicht', 'set.auto': 'Automatisch (scharf)', 'set.faster': 'schneller', 'set.fastest': 'am schnellsten'
 };
 
 const EN = {
+  'lib.title': 'Model library', 'lib.open': 'Model library (978 models)', 'lib.search': 'Search {n} models … (e.g. table, tree, knight)', 'lib.all': 'All models',
+  'lib.none': 'Nothing found.', 'lib.license': 'License', 'lib.free': 'All models are free: CC0 (public domain) by Kay Lousberg (KayKit) and CC0/MIT by Kenney – also for commercial projects.',
+  'lib.added': '{n} added', 'lib.hint': 'Click = add to the scene. The window stays open.',
+  'lib.pack.furniture': 'Furniture', 'lib.pack.restaurant': 'Restaurant & kitchen', 'lib.pack.city': 'City', 'lib.pack.space': 'Space base', 'lib.pack.halloween': 'Halloween',
+  'lib.pack.prototype': 'Prototype blocks', 'lib.pack.dungeon': 'Dungeon', 'lib.pack.medieval': 'Medieval (hex)', 'lib.pack.adventurers': 'Adventurers', 'lib.pack.skeletons': 'Skeletons',
+  'lib.pack.kplatformer': 'Platformer', 'lib.pack.kfps': 'Shooter kit', 'lib.pack.kcity': 'City kit', 'lib.pack.kracing': 'Race track', 'lib.pack.karena': 'Mini arena',
   'cmd.tutorial': 'Tutorial: table with candle', 'tut.title': 'Tutorial', 'tut.step': 'Step {i} of {n}', 'tut.done': 'Done – great!', 'tut.waiting': 'Waiting for you …',
   'tut.back': 'Back', 'tut.showMe': 'Show me', 'tut.next': 'Next', 'tut.skip': 'Skip', 'tut.finish': 'Finish',
   'path.title': 'Camera moves', 'path.presets': 'Presets', 'path.own': 'Your own camera moves', 'path.settings': 'Settings', 'path.apply': 'Apply camera move',
@@ -272,7 +284,7 @@ const EN = {
   'about.sourcesText': 'All bundled libraries come from their official GitHub repositories (see above). The help texts on the history of 3D graphics are based on well-known facts of computer graphics history. Icons, logo, procedural textures and interface: own work (GPL-3.0).',
   'comp.three': '3D engine (WebGL)', 'comp.bvh': 'Fast ray queries', 'comp.csg': 'Boolean operations (union/subtract)', 'comp.pt': 'Path tracer (photo-realistic rendering)',
   'comp.electron': 'Desktop app for Windows, macOS and Linux', 'comp.ffmpeg': 'Video encoding (MP4/H.264)', 'comp.ffstatic': 'FFmpeg binaries', 'comp.builder': 'Building the installers',
-  'comp.inter': 'Interface font', 'comp.opentype': 'Reading system fonts for 3D text', 'comp.droid': 'Font for 3D text',
+  'comp.inter': 'Interface font', 'comp.opentype': 'Reading system fonts for 3D text', 'comp.kaykit': 'Library models (furniture, kitchen, city, space, Halloween, dungeon, medieval, characters)', 'comp.kenney': 'Library models (platformer, shooter, city, race track, mini arena)', 'comp.droid': 'Font for 3D text',
   'set.lang': 'Language', 'set.theme': 'Appearance', 'set.night': 'Night (dark)', 'set.day': 'Day (light)', 'set.mode': 'Mode', 'set.tipDelay': 'Tooltip delay',
   'set.autosave': 'Automatic backup', 'set.autosaveHint': 'Backs up unsaved work every 90 seconds so nothing gets lost after a crash.',
   'set.vpQuality': 'Viewport quality', 'set.auto': 'Automatic (sharp)', 'set.faster': 'faster', 'set.fastest': 'fastest'

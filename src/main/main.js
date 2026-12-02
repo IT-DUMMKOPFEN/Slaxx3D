@@ -29,7 +29,7 @@ let pendingOpen = null;
 const MIME = {
   html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
   webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', json: 'application/json', ttf: 'font/ttf', otf: 'font/otf',
-  woff2: 'font/woff2', txt: 'text/plain', md: 'text/plain', hdr: 'application/octet-stream'
+  woff2: 'font/woff2', txt: 'text/plain', md: 'text/plain', hdr: 'application/octet-stream', glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream'
 };
 function fileResponse(file) {
   let st;
