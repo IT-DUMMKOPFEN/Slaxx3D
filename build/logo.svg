@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+  <!-- Slaxx3D logo – Done by IT-DUMMKOPFEN (GPL-3.0). Style of the Slaxx family: navy, wave blue, silver. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#1c3f78"/>
+      <stop offset="0.55" stop-color="#0e2449"/>
+      <stop offset="1" stop-color="#06122a"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9fb6d8"/><stop offset=".5" stop-color="#3a5b8f"/><stop offset="1" stop-color="#cfdcee"/>
+    </linearGradient>
+    <linearGradient id="wave1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9f2ff"/><stop offset=".45" stop-color="#5aa6ff"/><stop offset="1" stop-color="#1b4f9e"/>
+    </linearGradient>
+    <linearGradient id="wave2" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2b6fd6"/><stop offset="1" stop-color="#bfe0ff"/>
+    </linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3d3ea"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb7ff"/><stop offset="1" stop-color="#2459b4"/></linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f86ec"/><stop offset="1" stop-color="#123a7a"/></linearGradient>
+    <linearGradient id="txt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c9e2"/></linearGradient>
+    <linearGradient id="txt3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7ebff"/><stop offset="1" stop-color="#5aa6ff"/></linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#020814" flood-opacity=".7"/></filter>
+    <clipPath id="clip"><rect x="16" y="16" width="480" height="480" rx="92"/></clipPath>
+  </defs>
+  <rect x="10" y="10" width="492" height="492" rx="98" fill="url(#rim)"/>
+  <rect x="16" y="16" width="480" height="480" rx="92" fill="url(#bg)"/>
+  <g clip-path="url(#clip)">
+    <!-- network lines + dots -->
+    <g stroke="#4f86d6" stroke-opacity=".45" stroke-width="2" fill="none">
+      <path d="M40 120 L130 70 L210 95"/><path d="M330 60 L420 110 L470 70"/><path d="M430 300 L470 360 L440 430"/><path d="M60 330 L30 400"/>
+    </g>
+    <g fill="#8cc4ff">
+      <circle cx="40" cy="120" r="4"/><circle cx="130" cy="70" r="5"/><circle cx="210" cy="95" r="3.5"/><circle cx="330" cy="60" r="4"/>
+      <circle cx="420" cy="110" r="5"/><circle cx="470" cy="70" r="3"/><circle cx="430" cy="300" r="4"/><circle cx="470" cy="360" r="3.5"/>
+      <circle cx="440" cy="430" r="3"/><circle cx="60" cy="330" r="3.5"/><circle cx="30" cy="400" r="3"/>
+    </g>
+    <!-- swoosh wave -->
+    <path d="M58 300 C 40 190, 120 92, 236 84 C 160 118, 112 190, 128 270 C 138 318, 180 350, 230 360 C 160 372, 88 352, 58 300 Z" fill="url(#wave1)" filter="url(#glow)" opacity=".95"/>
+    <path d="M40 372 C 140 410, 300 400, 470 330 C 330 420, 160 448, 40 400 Z" fill="url(#wave2)" opacity=".9"/>
+    <path d="M60 392 C 170 420, 310 410, 450 360" stroke="#e6f2ff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"/>
+    <!-- orbit ring behind the cube -->
+    <ellipse cx="300" cy="232" rx="150" ry="52" transform="rotate(-18 300 232)" fill="none" stroke="#7fc4ff" stroke-width="5" opacity=".55"/>
+    <!-- isometric cube -->
+    <g filter="url(#shadow)">
+      <polygon points="300,104 404,162 300,220 196,162" fill="url(#top)"/>
+      <polygon points="196,162 300,220 300,340 196,282" fill="url(#left)"/>
+      <polygon points="404,162 300,220 300,340 404,282" fill="url(#right)"/>
+      <g stroke="#e9f3ff" stroke-width="3" stroke-linejoin="round" fill="none" opacity=".9">
+        <polygon points="300,104 404,162 300,220 196,162"/><path d="M196 162 V282 L300 340 L404 282 V162 M300 220 V340"/>
+      </g>
+      <!-- wireframe hint -->
+      <g stroke="#bfe0ff" stroke-width="1.6" opacity=".45"><path d="M248 191 V311 M352 191 V311 M196 222 L300 280 L404 222"/></g>
+    </g>
+    <!-- orbit ring front part -->
+    <path d="M160 300 C 210 312, 300 300, 420 240" fill="none" stroke="#7fc4ff" stroke-width="5" opacity=".75" stroke-linecap="round"/>
+    <circle cx="418" cy="241" r="9" fill="#ffffff" filter="url(#glow)"/>
+  </g>
+  <!-- wordmark -->
+  <g font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-style="italic" text-anchor="middle">
+    <path d="M70 436 l20 10 -20 10 z" fill="#7fc4ff"/>
+    <text x="268" y="470" font-size="74" fill="url(#txt)" stroke="#0a1f44" stroke-width="2" letter-spacing="1">Slaxx<tspan fill="url(#txt3)" font-style="normal">3D</tspan></text>
+  </g>
+</svg>

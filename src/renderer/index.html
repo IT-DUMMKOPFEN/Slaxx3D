@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- Slaxx3D – einfaches 3D-Modellier- und Animationsprogramm. Done by IT-DUMMKOPFEN – GPL-3.0-or-later -->
+<html lang="de" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' app: data: blob:; img-src 'self' app: data: blob:; style-src 'self' 'unsafe-inline' app:; script-src 'self' app: 'sha256-U1OPpLxnW0ZN+J8zWFJRpUYh/BjBjB8btPUebUJSvlI='; connect-src 'self' app: data: blob:; worker-src 'self' blob: app:; font-src 'self' app: data:">
+  <title>Slaxx3D</title>
+  <link rel="icon" href="assets/logo-512.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/",
+      "three/examples/jsm/": "./vendor/three/addons/",
+      "three-mesh-bvh": "./vendor/three-mesh-bvh/index.js",
+      "three-bvh-csg": "./vendor/three-bvh-csg/index.js",
+      "three-gpu-pathtracer": "./vendor/three-gpu-pathtracer/index.js"
+    }
+  }
+  </script>
+</head>
+<body class="beginner">
+  <div class="splash" id="splash"><img src="assets/logo-512.png" alt=""><div class="t">SLAXX3D</div></div>
+
+  <header class="topbar" id="topbar"></header>
+
+  <main class="workspace" id="workspace">
+    <div class="left">
+      <section class="panel add" id="addPanel"></section>
+      <section class="panel outliner" id="outlinerPanel"></section>
+    </div>
+    <section class="panel viewport" id="viewport">
+      <canvas class="vp" tabindex="0"></canvas>
+    </section>
+    <section class="panel inspector" id="inspectorPanel"></section>
+  </main>
+
+  <div class="hsplit" id="tlSplit"></div>
+  <div class="timeline-wrap"><section class="panel timeline" id="timelinePanel"></section></div>
+  <footer class="status" id="status"></footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+{
+  "name": "slaxx3d",
+  "productName": "Slaxx3D",
+  "version": "1.0.0",
+  "description": "Slaxx3D – einfaches 3D-Modellier- und Animationsprogramm / simple 3D modeling & animation",
+  "main": "src/main/main.js",
+  "author": "IT-DUMMKOPFEN",
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/IT-DUMMKOPFEN/Slaxx3D",
+  "repository": { "type": "git", "url": "https://github.com/IT-DUMMKOPFEN/Slaxx3D.git" },
+  "scripts": {
+    "start": "electron .",
+    "dev": "node tools/devserver.js",
+    "dist:mac": "electron-builder --mac dir --arm64",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:linux": "electron-builder --linux AppImage --x64"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "devDependencies": {
+    "electron": "^37.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "de.itdummkopfen.slaxx3d",
+    "productName": "Slaxx3D",
+    "copyright": "Done by IT-DUMMKOPFEN",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "src/**/*",
+      "licenses/**/*",
+      "LICENSE",
+      "package.json",
+      "node_modules/ffmpeg-static/**/*"
+    ],
+    "asarUnpack": [ "node_modules/ffmpeg-static/**/*" ],
+    "fileAssociations": [ { "ext": "s3d", "name": "Slaxx3D Projekt", "role": "Editor", "icon": "build/icon.png" } ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "icon": "build/icon.png",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "artifactName": "Slaxx3D-${version}-Windows-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Slaxx3D-${version}-Windows-Setup.${ext}"
+    },
+    "portable": { "artifactName": "Slaxx3D-${version}-Windows-Portable.${ext}" },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Graphics",
+      "executableArgs": [ "--no-sandbox" ],
+      "artifactName": "Slaxx3D-${version}-Linux-${arch}.${ext}"
+    }
+  }
+}
