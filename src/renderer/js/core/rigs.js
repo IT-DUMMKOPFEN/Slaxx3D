@@ -250,7 +250,7 @@ export function bindRig(editor, rig, targets, mode = 'auto') {
     const oneGroup = sig.length > 0 && new Set(sig.map(x => groupOf(keyOf[x[0]]))).size <= 1;
     // a torso part that reaches the chest hangs on the chest (the arms hang there too)
     const ci = keyOf.indexOf('chest');
-    if (ci >= 0 && ['spine', 'hips'].includes(keyOf[dominant]) && count[ci] / tot >= 0.1) dominant = ci;
+    if (ci >= 0 && ['spine', 'hips'].includes(keyOf[dominant]) && count[ci] / tot >= 0.04) dominant = ci;
     let rigid = mode === 'rigid' || (mode === 'auto' && (oneGroup || n < 24));
     if (mode === 'skin' && n < 4) rigid = true;
     if (rigid) {

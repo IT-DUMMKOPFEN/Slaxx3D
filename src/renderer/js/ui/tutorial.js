@@ -254,16 +254,18 @@ const capH = (o) => { const p = P(o), s = sc(o); return (p.len + 2 * p.r) * s.y;
 function torso(app) { return byType(app, 'box').find(o => { const p = P(o), s = sc(o); return p.w * s.x >= 0.2 && p.w * s.x <= 0.7 && p.h * s.y >= 0.35 && p.h * s.y <= 0.9 && wp(o).y > 0.95 && wp(o).y < 1.5; }) || null; }
 function headObj(app) { return byType(app, 'sphere').find(o => { const r = P(o).r * sc(o).x; return r >= 0.07 && r <= 0.22 && wp(o).y > 1.4 && wp(o).y < 1.95; }) || null; }
 function legParts(app) { return caps(app).filter(o => wp(o).y < 0.95 && capH(o) > 0.2); }
+function handParts(app) { return byType(app, 'sphere').filter(o => { const r = P(o).r * sc(o).x; return r >= 0.03 && r <= 0.09 && wp(o).y > 0.6 && wp(o).y < 1.0 && Math.abs(wp(o).x) > 0.14; }); }
+function footParts(app) { return byType(app, 'box').filter(o => { const p = P(o), s = sc(o); return wp(o).y < 0.15 && p.d * s.z >= 0.12 && p.d * s.z <= 0.4 && p.w * s.x <= 0.2 && Math.abs(wp(o).x) > 0.03 && Math.abs(wp(o).x) < 0.25; }); }
 function armParts(app) { return caps(app).filter(o => wp(o).y >= 0.8 && wp(o).y < 1.45 && Math.abs(wp(o).x) > 0.14); }
-function manGroup(app) { return byType(app, 'group').find(g => !isRig(g) && countMeshes(g) >= 6) || null; }
+function manGroup(app) { return byType(app, 'group').find(g => !isRig(g) && countMeshes(g) >= 10) || null; }
 function humanRig(app) { return objs(app).find(o => isRig(o) && o.userData.s3d.rig.kind === 'human') || null; }
 
-const SHIRT = { color: '#3b82f6', rough: 0.6 }, PANTS = { color: '#334155', rough: 0.7 }, SKIN = { color: '#f1c27d', rough: 0.55 };
+const SHOES = { color: '#5b3a24', rough: 0.5 }, SHIRT = { color: '#3b82f6', rough: 0.6 }, PANTS = { color: '#334155', rough: 0.7 }, SKIN = { color: '#f1c27d', rough: 0.55 };
 function buildTorso(app) { if (!torso(app)) mk(app, 'box', L('Rumpf', 'Torso'), { w: 0.38, h: 0.55, d: 0.22, round: 0.05 }, SHIRT, [0, 1.22, 0]); }
 function buildHead(app) { if (!headObj(app)) mk(app, 'sphere', L('Kopf', 'Head'), { r: 0.12, seg: 32, rings: 20 }, SKIN, [0, 1.63, 0]); }
 function buildLegs(app) {
   const have = legParts(app);
-  const want = [[0.1, 0.71, 0.07, 0.3, L('Oberschenkel', 'Thigh')], [0.1, 0.27, 0.06, 0.36, L('Unterschenkel', 'Lower leg')], [-0.1, 0.71, 0.07, 0.3, L('Oberschenkel', 'Thigh')], [-0.1, 0.27, 0.06, 0.36, L('Unterschenkel', 'Lower leg')]];
+  const want = [[0.1, 0.71, 0.07, 0.3, L('Oberschenkel', 'Thigh')], [0.1, 0.29, 0.06, 0.3, L('Unterschenkel', 'Lower leg')], [-0.1, 0.71, 0.07, 0.3, L('Oberschenkel', 'Thigh')], [-0.1, 0.29, 0.06, 0.3, L('Unterschenkel', 'Lower leg')]];
   for (const [x, y, r, len, n] of want) if (!have.some(o => Math.abs(wp(o).x - x) < 0.06 && Math.abs(wp(o).y - y) < 0.12)) mk(app, 'capsule', n, { r, len }, PANTS, [x, y, 0]);
 }
 function buildArms(app) {
@@ -271,10 +273,15 @@ function buildArms(app) {
   const want = [[0.26, 1.29, 0.05, 0.18, L('Oberarm', 'Upper arm'), SHIRT], [0.26, 1.02, 0.045, 0.17, L('Unterarm', 'Forearm'), SKIN], [-0.26, 1.29, 0.05, 0.18, L('Oberarm', 'Upper arm'), SHIRT], [-0.26, 1.02, 0.045, 0.17, L('Unterarm', 'Forearm'), SKIN]];
   for (const [x, y, r, len, n, m] of want) if (!have.some(o => Math.abs(wp(o).x - x) < 0.06 && Math.abs(wp(o).y - y) < 0.1)) mk(app, 'capsule', n, { r, len }, m, [x, y, 0]);
 }
+function buildHandsFeet(app) {
+  const hs = handParts(app), fs = footParts(app);
+  for (const x of [0.26, -0.26]) if (!hs.some(o => Math.abs(wp(o).x - x) < 0.06)) mk(app, 'sphere', L('Hand', 'Hand'), { r: 0.055, seg: 24, rings: 16 }, SKIN, [x, 0.82, 0]);
+  for (const x of [0.1, -0.1]) if (!fs.some(o => Math.abs(wp(o).x - x) < 0.06)) mk(app, 'box', L('Fuß', 'Foot'), { w: 0.1, h: 0.07, d: 0.24, round: 0.03 }, SHOES, [x, 0.035, 0.05]);
+}
 function groupMan(app) {
   if (manGroup(app)) return manGroup(app);
-  buildTorso(app); buildHead(app); buildLegs(app); buildArms(app);
-  const parts = [torso(app), headObj(app), ...legParts(app), ...armParts(app)].filter(Boolean).filter(o => o.parent === app.editor.root);
+  buildTorso(app); buildHead(app); buildLegs(app); buildArms(app); buildHandsFeet(app);
+  const parts = [torso(app), headObj(app), ...legParts(app), ...armParts(app), ...handParts(app), ...footParts(app)].filter(Boolean).filter(o => o.parent === app.editor.root);
   return app.editor.group(parts, L('Mann', 'Man'));
 }
 function addSkeleton(app) {
@@ -285,9 +292,9 @@ function addSkeleton(app) {
 function bindMan(app) {
   const ed = app.editor;
   const r0 = humanRig(app);
-  if (r0 && boundCount(ed, r0) >= 6) { app.tutEvents.add('bind'); return; }
+  if (r0 && boundCount(ed, r0) >= 10) { app.tutEvents.add('bind'); return; }
   const g = groupMan(app), rig = addSkeleton(app);
-  if (boundCount(ed, rig) < 6) { restPose(rig); fitRig(ed, rig, [g]); bindRig(ed, rig, [g], 'auto'); }
+  if (boundCount(ed, rig) < 10) { restPose(rig); fitRig(ed, rig, [g]); bindRig(ed, rig, [g], 'auto'); }
   ed.select([rig]);
   app.tutEvents.add('bind');
 }
@@ -322,8 +329,8 @@ function manSteps() {
   return [
     { id: 'intro', icon: 'human',
       title: de ? 'Ein Mensch, der läuft' : 'A walking person',
-      text: de ? 'In diesem Tutorial baust du einen ganz einfachen <b>Menschen</b> aus Grundkörpern: Rumpf, Kopf, Arme und Beine. Dann gibst du ihm ein <b>Skelett</b>, lässt ihn <b>laufen</b> und die <b>Kamera fährt um ihn herum</b> – immer mit Blick auf den Mann.<br><br>Wie immer gilt: Wenn du nicht weiterkommst, hilft <b>„Zeig’s mir“</b>.'
-        : 'In this tutorial you build a very simple <b>person</b> from primitives: torso, head, arms and legs. Then you give it a <b>skeleton</b>, make it <b>walk</b>, and the <b>camera circles around it</b> – always looking at the man.<br><br>As always: if you get stuck, <b>“Show me”</b> helps.',
+      text: de ? 'In diesem Tutorial baust du einen ganz einfachen <b>Menschen</b> aus Grundkörpern: Rumpf, Kopf, Arme, Beine, Hände und Füße. Dann gibst du ihm ein <b>Skelett</b>, lässt ihn <b>laufen</b> und die <b>Kamera fährt um ihn herum</b> – immer mit Blick auf den Mann.<br><br>Wie immer gilt: Wenn du nicht weiterkommst, hilft <b>„Zeig’s mir“</b>.'
+        : 'In this tutorial you build a very simple <b>person</b> from primitives: torso, head, arms, legs, hands and feet. Then you give it a <b>skeleton</b>, make it <b>walk</b>, and the <b>camera circles around it</b> – always looking at the man.<br><br>As always: if you get stuck, <b>“Show me”</b> helps.',
       startLabel: de ? 'Los geht’s – neue Szene' : 'Let’s go – new scene',
       start: async (app) => app.tutorialScene() },
     { id: 'torso', icon: 'box', target: '[data-add="box"]',
@@ -338,50 +345,55 @@ function manSteps() {
       check: (app) => !!headObj(app), show: (app) => buildHead(app) },
     { id: 'legs', icon: 'capsule', target: '[data-add="capsule"]',
       title: de ? '3. Zwei Beine' : '3. Two legs',
-      text: de ? 'Ein Bein besteht aus zwei <b>Kapseln</b>, damit es im Knie knicken kann:<ul><li><b>Oberschenkel</b>: Radius 0,07 · Länge 0,3 · Position X 0,1 · Y 0,71</li><li><b>Unterschenkel</b>: Radius 0,06 · Länge 0,36 · Position X 0,1 · Y 0,27</li></ul>Dann beide auswählen, <kbd>Strg</kbd>+<kbd>D</kbd> und bei der Kopie <b>X auf −0,1</b> setzen.'
-        : 'A leg is made of two <b>Capsules</b> so it can bend at the knee:<ul><li><b>Thigh</b>: radius 0.07 · length 0.3 · position X 0.1 · Y 0.71</li><li><b>Lower leg</b>: radius 0.06 · length 0.36 · position X 0.1 · Y 0.27</li></ul>Then select both, <kbd>Ctrl</kbd>+<kbd>D</kbd> and set <b>X to −0.1</b> on the copy.',
+      text: de ? 'Ein Bein besteht aus zwei <b>Kapseln</b>, damit es im Knie knicken kann:<ul><li><b>Oberschenkel</b>: Radius 0,07 · Länge 0,3 · Position X 0,1 · Y 0,71</li><li><b>Unterschenkel</b>: Radius 0,06 · Länge 0,3 · Position X 0,1 · Y 0,29</li></ul>Dann beide auswählen, <kbd>Strg</kbd>+<kbd>D</kbd> und bei der Kopie <b>X auf −0,1</b> setzen.'
+        : 'A leg is made of two <b>Capsules</b> so it can bend at the knee:<ul><li><b>Thigh</b>: radius 0.07 · length 0.3 · position X 0.1 · Y 0.71</li><li><b>Lower leg</b>: radius 0.06 · length 0.3 · position X 0.1 · Y 0.29</li></ul>Then select both, <kbd>Ctrl</kbd>+<kbd>D</kbd> and set <b>X to −0.1</b> on the copy.',
       check: (app) => legParts(app).length >= 4, show: (app) => buildLegs(app) },
     { id: 'arms', icon: 'capsule', target: '[data-add="capsule"]',
       title: de ? '4. Zwei Arme' : '4. Two arms',
       text: de ? 'Genauso die Arme – wieder zwei Kapseln pro Arm:<ul><li><b>Oberarm</b>: Radius 0,05 · Länge 0,18 · X 0,26 · Y 1,29</li><li><b>Unterarm</b>: Radius 0,045 · Länge 0,17 · X 0,26 · Y 1,02</li></ul>Kopieren und die Kopie auf <b>X −0,26</b> setzen.'
         : 'The arms work the same – two capsules per arm:<ul><li><b>Upper arm</b>: radius 0.05 · length 0.18 · X 0.26 · Y 1.29</li><li><b>Forearm</b>: radius 0.045 · length 0.17 · X 0.26 · Y 1.02</li></ul>Duplicate and set the copy to <b>X −0.26</b>.',
       check: (app) => armParts(app).length >= 4, show: (app) => buildArms(app) },
+    { id: 'handsfeet', icon: 'sphere', target: '[data-add="sphere"]',
+      title: de ? '5. Hände und Füße' : '5. Hands and feet',
+      text: de ? 'Jetzt fehlen noch Hände und Füße:<ul><li><b>Hand</b>: eine <b>Kugel</b> mit Radius 0,055 auf X 0,26 · Y 0,82 – direkt unter dem Unterarm.</li><li><b>Fuß</b>: ein <b>Würfel</b> mit Breite 0,1 · Höhe 0,07 · Tiefe 0,24 auf X 0,1 · Y 0,035 · <b>Z 0,05</b> – etwas nach vorne, damit die Zehen vorne sind. Eine braune Schuhfarbe passt gut.</li></ul>Beide kopieren und die Kopien auf <b>X −0,26</b> (Hand) und <b>X −0,1</b> (Fuß) setzen.'
+        : 'Hands and feet are still missing:<ul><li><b>Hand</b>: a <b>Sphere</b> with radius 0.055 at X 0.26 · Y 0.82 – right below the forearm.</li><li><b>Foot</b>: a <b>Cube</b> with width 0.1 · height 0.07 · depth 0.24 at X 0.1 · Y 0.035 · <b>Z 0.05</b> – a bit forward so the toes point to the front. A brown shoe color looks good.</li></ul>Duplicate both and set the copies to <b>X −0.26</b> (hand) and <b>X −0.1</b> (foot).',
+      check: (app) => handParts(app).length >= 2 && footParts(app).length >= 2, show: (app) => buildHandsFeet(app) },
     { id: 'group', icon: 'group', target: '#outlinerPanel',
-      title: de ? '5. Zum „Mann“ gruppieren' : '5. Group it into “Man”',
+      title: de ? '6. Zum „Mann“ gruppieren' : '6. Group it into “Man”',
       text: de ? 'Wähle in der <b>Szene</b> alle Körperteile aus (Klick auf das erste, <kbd>Umschalt</kbd>+Klick auf das letzte) und drücke <kbd>Strg</kbd>+<kbd>G</kbd>. Nenne die Gruppe <b>Mann</b>.'
         : 'In the <b>Scene</b> tree select all body parts (click the first, <kbd>Shift</kbd>-click the last) and press <kbd>Ctrl</kbd>+<kbd>G</kbd>. Name the group <b>Man</b>.',
-      check: (app) => !!manGroup(app) || (!!humanRig(app) && boundCount(app.editor, humanRig(app)) >= 6), show: (app) => { const g = groupMan(app); app.editor.select([g]); } },
+      check: (app) => !!manGroup(app) || (!!humanRig(app) && boundCount(app.editor, humanRig(app)) >= 10), show: (app) => { const g = groupMan(app); app.editor.select([g]); } },
     { id: 'rig', icon: 'bone', target: '[data-add="human"]',
-      title: de ? '6. Ein Skelett' : '6. A skeleton',
+      title: de ? '7. Ein Skelett' : '7. A skeleton',
       text: de ? 'Links unter <b>Skelette</b> klickst du auf <b>Mensch</b>. Du siehst jetzt farbige <b>Knochen</b>: blau ist links, rot ist rechts, orange die Mitte. Jeder Knochen ist ein Gelenk – Kopf, Schulter, Oberarm, Unterarm, Hand, Brust, Hüfte, Oberschenkel, Schienbein und Fuß.'
         : 'Under <b>Skeletons</b> on the left, click <b>Human</b>. You now see colored <b>bones</b>: blue is left, red is right, orange the middle. Every bone is a joint – head, shoulder, upper arm, forearm, hand, chest, hips, thigh, shin and foot.',
       check: (app) => !!humanRig(app), show: (app) => addSkeleton(app) },
     { id: 'bind', icon: 'link', target: '#inspectorPanel',
-      title: de ? '7. Den Mann ans Skelett hängen' : '7. Attach the man to the skeleton',
+      title: de ? '8. Den Mann ans Skelett hängen' : '8. Attach the man to the skeleton',
       text: de ? 'Das Skelett ist ausgewählt? Rechts im Abschnitt <b>Skelett</b> klickst du auf <b>„Modell zuordnen…“</b>. Hake <b>Mann</b> an und lass <b>„Skelett an Modell anpassen“</b> eingeschaltet. Dann <b>„Zuordnen“</b>.<br><br>Slaxx3D hängt jedes Körperteil an den passenden Knochen. Ein Modell aus <b>einem</b> Stück würde stattdessen weich mit den Knochen verformt.'
         : 'Is the skeleton selected? In the <b>Skeleton</b> section on the right, click <b>“Bind model…”</b>. Tick <b>Man</b> and keep <b>“Fit skeleton to the model”</b> switched on. Then <b>“Bind”</b>.<br><br>Slaxx3D hangs every body part on the matching bone. A model made of <b>one</b> piece would instead bend softly with the bones.',
-      check: (app) => { const r = humanRig(app); return !!r && boundCount(app.editor, r) >= 6; }, show: (app) => bindMan(app) },
+      check: (app) => { const r = humanRig(app); return !!r && boundCount(app.editor, r) >= 10; }, show: (app) => bindMan(app) },
     { id: 'pose', icon: 'rotate',
-      title: de ? '8. Probier’s aus: eine Pose' : '8. Try it: a pose',
+      title: de ? '9. Probier’s aus: eine Pose' : '9. Try it: a pose',
       text: de ? 'Klicke einen Knochen an, z. B. den blauen <b>Oberarm</b>, und drehe ihn mit dem Werkzeug <b>Drehen</b> (<kbd>E</kbd>). Der Arm des Mannes bewegt sich mit! Mit <b>„Grundhaltung“</b> rechts im Skelett-Abschnitt stellst du alles wieder gerade.'
         : 'Click a bone, e.g. the blue <b>upper arm</b>, and turn it with the <b>Rotate</b> tool (<kbd>E</kbd>). The man’s arm follows! <b>“Rest pose”</b> in the skeleton section on the right straightens everything again.',
       check: (app) => { const r = humanRig(app); return !!r && ([...rigJoints(r).values()].some(j => Math.abs(j.rotation.x) + Math.abs(j.rotation.y) + Math.abs(j.rotation.z) > 0.05) || walked(app)); },
       show: (app) => { const r = humanRig(app) || addSkeleton(app); const a = rigJoints(r).get('upperarm_l'); a.rotation.z = 1.2; app.editor.select([a]); } },
     { id: 'walk', icon: 'play', target: '#inspectorPanel',
-      title: de ? '9. Laufen lassen' : '9. Let him walk',
+      title: de ? '10. Laufen lassen' : '10. Let him walk',
       text: de ? 'Wähle das <b>Skelett</b> (oder einen Knochen) und klicke auf <b>„Animation…“</b>. Wähle <b>Gehen</b> – das ist echte Bewegungsaufnahme (Motion Capture). Setze <b>Wiederholungen auf 5</b> und klicke <b>„Animation anwenden“</b>. Mit der <kbd>Leertaste</kbd> spielst du sie ab.'
         : 'Select the <b>skeleton</b> (or a bone) and click <b>“Animation…”</b>. Choose <b>Walk</b> – that’s real motion capture. Set <b>Repeats to 5</b> and click <b>“Apply animation”</b>. Press <kbd>Space</kbd> to play it.',
       check: (app) => walked(app), show: (app) => walkMan(app) },
     { id: 'orbit', icon: 'path', target: '[data-tl="campath"]',
-      title: de ? '10. Die Kamera fährt mit' : '10. The camera comes along',
+      title: de ? '11. Die Kamera fährt mit' : '11. The camera comes along',
       text: de ? 'Klicke unten auf <b>Kamerafahrt…</b> und wähle <b>Kreisfahrt</b>. Als <b>Ziel</b> nimmst du den Knochen <b>Brust</b> des Skeletts – so bleibt die Kamera immer auf den Mann gerichtet, auch wenn er läuft. Dauer etwa so lang wie das Laufen (<b>6 s</b>). Dann <b>„Kamerafahrt anwenden“</b> und mit <kbd>Leertaste</kbd> abspielen!'
         : 'Click <b>Camera move…</b> at the bottom and choose <b>Orbit</b>. As <b>target</b> pick the skeleton’s <b>Chest</b> bone – so the camera always looks at the man, even while he walks. Duration about as long as the walk (<b>6 s</b>). Then <b>“Apply camera move”</b> and press <kbd>Space</kbd>!',
       check: (app) => { const c = app.editor.activeCamera(); const tg = c && c.userData.s3d.look ? app.editor.find(c.userData.s3d.look) : null; return !!c && c.userData.s3d.keys.length >= 8 && !!tg && !!humanRig(app) && rigOf(tg) === humanRig(app); },
       show: async (app) => { await orbitMan(app); app.timeline.fit(); app.viewport.setView('camera'); app.timeline.play(); } },
     { id: 'done', icon: 'heart',
       title: de ? 'Super gemacht! 🎉' : 'Well done! 🎉',
-      text: de ? 'Dein Mann läuft und die Kamera kreist um ihn. Ideen für danach:<ul><li>Probiere andere Animationen: <b>Winken</b>, <b>Hampelmann</b>, <b>Tanzen</b> oder <b>Rad schlagen</b>.</li><li>Gib ihm <b>Füße</b> und <b>Hände</b> und ordne ihn neu zu.</li><li>Unter <b>Skelette</b> gibt es auch eine <b>Katze</b> und einen <b>Hund</b> mit eigenen Animationen.</li><li><b>Rendern → Film (MP4)</b> speichert alles als Video.</li></ul>'
-        : 'Your man walks and the camera circles him. Ideas for next:<ul><li>Try other animations: <b>Wave</b>, <b>Jumping jacks</b>, <b>Dance</b> or <b>Cartwheel</b>.</li><li>Give him <b>feet</b> and <b>hands</b> and bind him again.</li><li>Under <b>Skeletons</b> there is also a <b>cat</b> and a <b>dog</b> with their own animations.</li><li><b>Render → Film (MP4)</b> saves everything as a video.</li></ul>' }
+      text: de ? 'Dein Mann läuft und die Kamera kreist um ihn. Ideen für danach:<ul><li>Probiere andere Animationen: <b>Winken</b>, <b>Hampelmann</b>, <b>Tanzen</b> oder <b>Rad schlagen</b>.</li><li>Gib ihm Haare, eine Nase oder einen Hut – neue Teile hängst du mit <b>„Modell zuordnen…“</b> ans Skelett.</li><li>Unter <b>Skelette</b> gibt es auch eine <b>Katze</b> und einen <b>Hund</b> mit eigenen Animationen.</li><li><b>Rendern → Film (MP4)</b> speichert alles als Video.</li></ul>'
+        : 'Your man walks and the camera circles him. Ideas for next:<ul><li>Try other animations: <b>Wave</b>, <b>Jumping jacks</b>, <b>Dance</b> or <b>Cartwheel</b>.</li><li>Give him hair, a nose or a hat – attach new parts with <b>“Bind model…”</b>.</li><li>Under <b>Skeletons</b> there is also a <b>cat</b> and a <b>dog</b> with their own animations.</li><li><b>Render → Film (MP4)</b> saves everything as a video.</li></ul>' }
   ];
 }
 
