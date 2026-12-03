@@ -19,7 +19,10 @@ import { Preview } from './ui/preview.js';
 import { imageDialog, videoDialog, modelDialog } from './ui/exportdlg.js';
 import { cameraPathDialog } from './ui/campathdlg.js';
 import { libraryDialog } from './ui/librarydlg.js';
-import { Tutorial } from './ui/tutorial.js';
+import { Tutorial, TUTORIALS } from './ui/tutorial.js';
+import { RIGS, RIG_ORDER } from './core/rigdefs.js';
+import { createRig, isRig, rigOf, unbindRig, rigJoints } from './core/rigs.js';
+import { bindDialog, animDialog } from './ui/rigdlg.js';
 import { helpDialog, aboutDialog, settingsDialog, shortcutsDialog } from './ui/dialogs.js';
 import { FrameRenderer, pixelsToPNG } from './render/engine.js';
 
@@ -171,7 +174,7 @@ class App {
       this.tb.mode, h('div', { class: 'sep' }), this.tb.render, this.tb.preview,
       h('div', { class: 'sep' }), this.tb.theme, this.tb.lang,
       tb('settings', 'cmd.settings', () => settingsDialog(this)),
-      tb('graduation', 'cmd.tutorial', () => this.tutorial.start()),
+      tb('graduation', 'cmd.tutorial', () => this.tutorialChooser()),
       tb('help', 'cmd.help', () => helpDialog(this), 'F1'),
       tb('info', 'cmd.about', () => aboutDialog(this)));
   }
@@ -244,6 +247,7 @@ class App {
     cat(t('lib.title'), [[() => this.cmd('library'), 'layers', t('lib.open'), 'lib-btn']]);
     cat(t('add.shapes'), ['box', 'sphere', 'cylinder', 'cone', 'pyramid', 'torus', 'capsule', 'plane', 'disc', 'tube', 'ico', 'knot'].map(P));
     cat(t('add.special'), [P('text'), P('rock'), [() => this.addObject('rock', { name: this.editor.uniqueName(t('n.asteroid')), params: Object.assign({ seed: 1 + Math.floor(Math.random() * 9999) }, ROCK_PRESETS.asteroid), mat: { color: '#8a8580', rough: 0.95 } }), 'asteroid', t('n.asteroid')], P('stairs'), ['group', 'group', t('n.group')], ['joint', 'joint', t('n.joint')]]);
+    cat(t('rig.addTitle'), RIG_ORDER.map(k => [() => this.addRig(k), RIGS[k].icon, getLang() === 'de' ? RIGS[k].de : RIGS[k].en]));
     cat(t('add.lights'), [['sun', 'sun', t('n.sun')], ['point', 'point', t('n.point')], ['spot', 'spot', t('n.spot')], ['area', 'area', t('n.area')], ['hemi', 'hemi', t('n.hemi'), 'pro'], ['camera', 'camera', t('n.camera')], [() => this.cmd('campath'), 'path', t('path.button'), 'wide']]);
     cat(t('add.import'), [[() => this.cmd('import'), 'import', t('add.model'), 'wide'], [() => this.importImagePlane(), 'image', t('add.imagePlane'), 'wide']]);
     p.append(sc);
@@ -284,6 +288,53 @@ class App {
     ed.commit('add');
     this.status(t('status.added', { n: name }));
     return obj;
+  }
+
+  /** adds a skeleton template (human, cat, dog) */
+  addRig(kind) {
+    const ed = this.editor, vp = this.viewport;
+    const rig = createRig(ed, kind, getLang());
+    const tg = vp.orbit.target;
+    rig.position.set(Math.round(tg.x * 2) / 2, 0, Math.round(tg.z * 2) / 2);
+    ed.add(rig);
+    ed.select([rig]);
+    ed.commit('rig');
+    this.status(t('rig.added', { n: rig.name }), 'ok');
+    this.tutEvents && this.tutEvents.add('rig');
+    return rig;
+  }
+
+  /** lets the user pick one of the tutorials */
+  tutorialChooser() {
+    const de = getLang() === 'de';
+    const m = modal({
+      title: t('tut.choose'), iconName: 'graduation', cls: 'wide',
+      body: h('div', { class: 'tut-choose' }, ...TUTORIALS.map(tu => {
+        const el = h('div', { class: 'tut-card' }, ic(tu.icon), h('b', {}, de ? tu.de : tu.en), h('small', {}, de ? tu.dde : tu.den));
+        el.onclick = () => { m.close(); this.tutorial.start(tu.id); };
+        return el;
+      }))
+    });
+  }
+
+  /** asks for a new simple camera when the last camera is gone */
+  async askNewCamera() {
+    const ed = this.editor;
+    if (ed.cameras().length) return;
+    if (this.viewport.view === 'camera') this.viewport.setView('persp', false);
+    const r = await new Promise(res => modal({
+      title: t('cam.goneTitle'), iconName: 'camera', body: h('div', {}, h('p', {}, t('cam.gone')), h('div', { class: 'note' }, t('cam.goneHint'))),
+      buttons: ['grow', { label: t('cam.goneNo'), value: false }, { label: t('cam.goneYes'), icon: 'camera', cls: 'primary', value: true }],
+      onClose: (v) => res(!!v)
+    }));
+    if (!r) return;
+    const cam = ed.create('camera', { name: ed.uniqueName(t('n.camera')) });
+    ed.add(cam);
+    this.viewport.cameraFromView(cam);
+    ed.render.camera = cam.userData.s3d.id;
+    ed.select([cam]);
+    ed.commit('add');
+    this.status(t('cam.created'), 'ok');
   }
 
   defaultScene(withCube = true) {
@@ -338,7 +389,16 @@ class App {
       case 'import': return this.importDialog();
       case 'undo': { if (ed.undo() !== false) this.status(t('status.undo')); vp.attachGizmo(); break; }
       case 'redo': { if (ed.redo() !== false) this.status(t('status.redo')); vp.attachGizmo(); break; }
-      case 'delete': if (sel.length) { ed.remove(sel.slice()); ed.commit('delete'); this.status(t('status.deleted')); } break;
+      case 'delete': if (sel.length) {
+        const hadCam = sel.some(o => { let c = false; o.traverse(x => { if (x.userData.s3d && x.userData.s3d.type === 'camera') c = true; }); return c; });
+        // deleting a skeleton keeps the model that hangs on it
+        for (const o of sel.slice()) if (isRig(o)) unbindRig(ed, o);
+        ed.remove(ed.selection.slice());
+        ed.commit('delete'); this.status(t('status.deleted'));
+        if (hadCam && !ed.cameras().length) this.askNewCamera();
+      } break;
+      case 'bindRig': { const r = sel[0] && rigOf(sel[0]); if (r) bindDialog(this, r); break; }
+      case 'rigAnim': { const r = sel[0] && (rigOf(sel[0]) || (sel[0].userData.s3d.skin && ed.find(sel[0].userData.s3d.skin.rig))); if (r) animDialog(this, r); break; }
       case 'duplicate': if (sel.length) { const d = ed.duplicate(sel.slice()); ed.select(d); ed.commit('duplicate'); this.status(t('status.duplicated')); } break;
       case 'group': if (sel.length) { const g = ed.group(sel.slice(), ed.uniqueName(t('n.group'))); ed.select([g]); ed.commit('group'); this.status(t('status.grouped')); } break;
       case 'ungroup': {
@@ -370,7 +430,7 @@ class App {
       case 'help': helpDialog(this); break;
       case 'campath': cameraPathDialog(this); break;
       case 'library': libraryDialog(this); break;
-      case 'tutorial': this.tutorial.start(); break;
+      case 'tutorial': this.tutorialChooser(); break;
     }
     this.updateToolbar();
   }
@@ -379,6 +439,7 @@ class App {
     const ed = this.editor;
     const meshes = ed.selection.filter(o => MESH_TYPES.has(o.userData.s3d.type));
     if (meshes.length < 2) { toast(t('insp.needMeshes'), 'err'); return; }
+    if (meshes.some(o => o.isSkinnedMesh)) { toast(t('rig.noBool'), 'err', 4000); return; }
     // base = primary if it is a mesh (for subtract: base minus the others)
     const base = MESH_TYPES.has(ed.primary.userData.s3d.type) ? ed.primary : meshes[0];
     const order = [base, ...meshes.filter(m => m !== base)];
@@ -437,6 +498,10 @@ class App {
       items.push({ icon: 'group', label: t('cmd.group'), hint: 'Strg+G', action: () => this.cmd('group') });
       if (p && p.userData.s3d.type === 'group') items.push({ icon: 'ungroup', label: t('cmd.ungroup'), action: () => this.cmd('ungroup') });
       items.push({ icon: 'joint', label: t('cmd.joint'), hint: 'J', action: () => this.cmd('joint') });
+      if (p && (rigOf(p) || p.userData.s3d.skin)) {
+        if (rigOf(p)) items.push({ icon: 'link', label: t('rig.bind'), action: () => this.cmd('bindRig') });
+        items.push({ icon: 'play', label: t('rig.anim'), action: () => this.cmd('rigAnim') });
+      }
       if (ed.selection.filter(o => MESH_TYPES.has(o.userData.s3d.type)).length >= 2) {
         items.push({ icon: 'union', label: t('cmd.union'), action: () => this.cmd('union') });
         items.push({ icon: 'subtract', label: t('cmd.subtract'), action: () => this.cmd('subtract') });
@@ -765,6 +830,16 @@ class App {
       const a = this.addObject('box'); const b = this.addObject('cylinder'); b.position.x += 0.4;
       ed.select([a, b]); this.boolean('subtract'); steps.push('csg');
       ed.world.bg.mode = 'sky'; ed.world.fog.mode = 'linear'; ed.applyWorld(); steps.push('world');
+      {
+        // skeleton: one-piece model (soft) + mocap clip loaded through the app protocol
+        const rigs = await import('./core/rigs.js');
+        const body = this.addObject('capsule', { params: { r: 0.2, len: 1.2 } }); body.position.set(-2, 0.8, 0);
+        const rig = this.addRig('human'); rigs.fitRig(ed, rig, [body]);
+        const r = rigs.bindRig(ed, rig, [body], 'skin');
+        const clip = await rigs.loadClip('human', 'walk');
+        const end = rigs.applyClip(ed, rig, clip, { start: 0, repeat: 1 });
+        ed.setFrame(5); steps.push('rig:' + r.skin + ':' + end);
+      }
       const fr = new FrameRenderer(ed);
       const img = await fr.render({ width: 320, height: 180, engine: 'realtime', stereo: { mode: 'anaglyph-rc', eyeSep: 0.06 } });
       await platform.writeFile(dir + sep + 'smoke.png', await pixelsToPNG(img)); steps.push('png');

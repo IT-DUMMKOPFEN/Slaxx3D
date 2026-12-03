@@ -9,6 +9,7 @@ import { MESH_TYPES, isS3D } from '../core/objects.js';
 import { applyPath } from '../core/campaths.js';
 import { imageDialog } from './exportdlg.js';
 import { cameraPathDialog } from './campathdlg.js';
+import { createRig, isRig, rigOf, rigJoints, fitRig, bindRig, boundCount, loadClip, applyClip, restPose } from '../core/rigs.js';
 
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
 const objs = (app) => app.editor.objects();
@@ -130,12 +131,20 @@ function placeCamera(app) {
   const ed = app.editor;
   let cam = ed.activeCamera();
   if (!cam) { cam = ed.create('camera', { name: L('Kamera', 'Camera') }); ed.add(cam); }
-  cam.position.set(2.1, 1.45, 2.3);
+  // aim exactly at the candle (flame), wherever it stands
+  const c = candle(app), fl = flame(app);
+  const aim = fl ? wp(fl) : c ? wp(c).add(new THREE.Vector3(0, 0.08, 0)) : new THREE.Vector3(0, 0.95, 0);
+  aim.y -= 0.03;
+  cam.userData.s3d.keys = [];
+  cam.userData.s3d.look = null;
+  cam.position.set(aim.x + 1.55, aim.y + 0.55, aim.z + 1.7);
   cam.updateMatrixWorld(true);
-  cam.lookAt(0, 0.9, 0);
-  cam.userData.s3d.cam.fov = 38; ed.updateObj(cam);
+  cam.lookAt(aim);
+  Object.assign(cam.userData.s3d.cam, { fov: 34, focus: +cam.position.distanceTo(aim).toFixed(2) });
+  ed.updateObj(cam);
   ed.render.camera = cam.userData.s3d.id;
   ed.keyObjects([cam], ed.anim.start);
+  app.viewport.orbit.target.copy(aim);
   app.tutEvents.add('camview');
 }
 function orbit(app) {
@@ -149,7 +158,7 @@ function orbit(app) {
 }
 
 /* ---------- steps ---------- */
-function steps() {
+function tableSteps() {
   const de = getLang() === 'de';
   const S = (o) => o;
   return [
@@ -239,6 +248,148 @@ function steps() {
   ];
 }
 
+/* ================= tutorial 2: a simple walking man ================= */
+const caps = (app) => byType(app, 'capsule');
+const capH = (o) => { const p = P(o), s = sc(o); return (p.len + 2 * p.r) * s.y; };
+function torso(app) { return byType(app, 'box').find(o => { const p = P(o), s = sc(o); return p.w * s.x >= 0.2 && p.w * s.x <= 0.7 && p.h * s.y >= 0.35 && p.h * s.y <= 0.9 && wp(o).y > 0.95 && wp(o).y < 1.5; }) || null; }
+function headObj(app) { return byType(app, 'sphere').find(o => { const r = P(o).r * sc(o).x; return r >= 0.07 && r <= 0.22 && wp(o).y > 1.4 && wp(o).y < 1.95; }) || null; }
+function legParts(app) { return caps(app).filter(o => wp(o).y < 0.95 && capH(o) > 0.2); }
+function armParts(app) { return caps(app).filter(o => wp(o).y >= 0.8 && wp(o).y < 1.45 && Math.abs(wp(o).x) > 0.14); }
+function manGroup(app) { return byType(app, 'group').find(g => !isRig(g) && countMeshes(g) >= 6) || null; }
+function humanRig(app) { return objs(app).find(o => isRig(o) && o.userData.s3d.rig.kind === 'human') || null; }
+
+const SHIRT = { color: '#3b82f6', rough: 0.6 }, PANTS = { color: '#334155', rough: 0.7 }, SKIN = { color: '#f1c27d', rough: 0.55 };
+function buildTorso(app) { if (!torso(app)) mk(app, 'box', L('Rumpf', 'Torso'), { w: 0.38, h: 0.55, d: 0.22, round: 0.05 }, SHIRT, [0, 1.22, 0]); }
+function buildHead(app) { if (!headObj(app)) mk(app, 'sphere', L('Kopf', 'Head'), { r: 0.12, seg: 32, rings: 20 }, SKIN, [0, 1.63, 0]); }
+function buildLegs(app) {
+  const have = legParts(app);
+  const want = [[0.1, 0.71, 0.07, 0.3, L('Oberschenkel', 'Thigh')], [0.1, 0.27, 0.06, 0.36, L('Unterschenkel', 'Lower leg')], [-0.1, 0.71, 0.07, 0.3, L('Oberschenkel', 'Thigh')], [-0.1, 0.27, 0.06, 0.36, L('Unterschenkel', 'Lower leg')]];
+  for (const [x, y, r, len, n] of want) if (!have.some(o => Math.abs(wp(o).x - x) < 0.06 && Math.abs(wp(o).y - y) < 0.12)) mk(app, 'capsule', n, { r, len }, PANTS, [x, y, 0]);
+}
+function buildArms(app) {
+  const have = armParts(app);
+  const want = [[0.26, 1.29, 0.05, 0.18, L('Oberarm', 'Upper arm'), SHIRT], [0.26, 1.02, 0.045, 0.17, L('Unterarm', 'Forearm'), SKIN], [-0.26, 1.29, 0.05, 0.18, L('Oberarm', 'Upper arm'), SHIRT], [-0.26, 1.02, 0.045, 0.17, L('Unterarm', 'Forearm'), SKIN]];
+  for (const [x, y, r, len, n, m] of want) if (!have.some(o => Math.abs(wp(o).x - x) < 0.06 && Math.abs(wp(o).y - y) < 0.1)) mk(app, 'capsule', n, { r, len }, m, [x, y, 0]);
+}
+function groupMan(app) {
+  if (manGroup(app)) return manGroup(app);
+  buildTorso(app); buildHead(app); buildLegs(app); buildArms(app);
+  const parts = [torso(app), headObj(app), ...legParts(app), ...armParts(app)].filter(Boolean).filter(o => o.parent === app.editor.root);
+  return app.editor.group(parts, L('Mann', 'Man'));
+}
+function addSkeleton(app) {
+  let rig = humanRig(app);
+  if (!rig) rig = app.addRig('human');
+  return rig;
+}
+function bindMan(app) {
+  const ed = app.editor;
+  const r0 = humanRig(app);
+  if (r0 && boundCount(ed, r0) >= 6) { app.tutEvents.add('bind'); return; }
+  const g = groupMan(app), rig = addSkeleton(app);
+  if (boundCount(ed, rig) < 6) { restPose(rig); fitRig(ed, rig, [g]); bindRig(ed, rig, [g], 'auto'); }
+  ed.select([rig]);
+  app.tutEvents.add('bind');
+}
+async function walkMan(app) {
+  const ed = app.editor;
+  bindMan(app);
+  const rig = humanRig(app);
+  const clip = await loadClip('human', 'walk');
+  applyClip(ed, rig, clip, { start: 0, repeat: 5 });
+  ed.setFrame(0, { force: true });
+  ed.commit('tutorial');
+  app.timeline.fit();
+  app.tutEvents.add('anim');
+}
+function chestOf(app) { const r = humanRig(app); return r ? rigJoints(r).get('chest') : null; }
+function walked(app) { const r = humanRig(app); if (!r) return false; const h = rigJoints(r).get('hips'); const k = h && h.userData.s3d.keys; return !!k && k.length >= 20; }
+async function orbitMan(app) {
+  const ed = app.editor;
+  if (!walked(app)) await walkMan(app);
+  let cam = ed.activeCamera();
+  if (!cam) { cam = ed.create('camera', { name: L('Kamera', 'Camera') }); ed.add(cam); }
+  const hips = rigJoints(humanRig(app)).get('hips');
+  const end = hips.userData.s3d.keys[hips.userData.s3d.keys.length - 1].f;
+  applyPath(ed, cam, { preset: 'orbit', target: chestOf(app), start: 0, frames: end, smooth: false, height: 0.6 });
+  ed.render.camera = cam.userData.s3d.id;
+  if (ed.anim.end < end) ed.anim.end = end;
+  app.tutEvents.add('campath');
+}
+
+function manSteps() {
+  const de = getLang() === 'de';
+  return [
+    { id: 'intro', icon: 'human',
+      title: de ? 'Ein Mensch, der läuft' : 'A walking person',
+      text: de ? 'In diesem Tutorial baust du einen ganz einfachen <b>Menschen</b> aus Grundkörpern: Rumpf, Kopf, Arme und Beine. Dann gibst du ihm ein <b>Skelett</b>, lässt ihn <b>laufen</b> und die <b>Kamera fährt um ihn herum</b> – immer mit Blick auf den Mann.<br><br>Wie immer gilt: Wenn du nicht weiterkommst, hilft <b>„Zeig’s mir“</b>.'
+        : 'In this tutorial you build a very simple <b>person</b> from primitives: torso, head, arms and legs. Then you give it a <b>skeleton</b>, make it <b>walk</b>, and the <b>camera circles around it</b> – always looking at the man.<br><br>As always: if you get stuck, <b>“Show me”</b> helps.',
+      startLabel: de ? 'Los geht’s – neue Szene' : 'Let’s go – new scene',
+      start: async (app) => app.tutorialScene() },
+    { id: 'torso', icon: 'box', target: '[data-add="box"]',
+      title: de ? '1. Der Rumpf' : '1. The torso',
+      text: de ? 'Füge einen <b>Würfel</b> hinzu: <b>Breite 0,38 · Höhe 0,55 · Tiefe 0,22</b>, Position <b>Y 1,22</b>. Gib ihm eine T-Shirt-Farbe, z. B. Blau.'
+        : 'Add a <b>Cube</b>: <b>Width 0.38 · Height 0.55 · Depth 0.22</b>, position <b>Y 1.22</b>. Give it a T-shirt color, e.g. blue.',
+      check: (app) => !!torso(app), show: (app) => buildTorso(app) },
+    { id: 'head', icon: 'sphere', target: '[data-add="sphere"]',
+      title: de ? '2. Der Kopf' : '2. The head',
+      text: de ? 'Eine <b>Kugel</b> mit <b>Radius 0,12</b> auf <b>Y 1,63</b> – direkt über dem Rumpf. Hautfarbe passt gut.'
+        : 'A <b>Sphere</b> with <b>radius 0.12</b> at <b>Y 1.63</b> – right above the torso. A skin color looks good.',
+      check: (app) => !!headObj(app), show: (app) => buildHead(app) },
+    { id: 'legs', icon: 'capsule', target: '[data-add="capsule"]',
+      title: de ? '3. Zwei Beine' : '3. Two legs',
+      text: de ? 'Ein Bein besteht aus zwei <b>Kapseln</b>, damit es im Knie knicken kann:<ul><li><b>Oberschenkel</b>: Radius 0,07 · Länge 0,3 · Position X 0,1 · Y 0,71</li><li><b>Unterschenkel</b>: Radius 0,06 · Länge 0,36 · Position X 0,1 · Y 0,27</li></ul>Dann beide auswählen, <kbd>Strg</kbd>+<kbd>D</kbd> und bei der Kopie <b>X auf −0,1</b> setzen.'
+        : 'A leg is made of two <b>Capsules</b> so it can bend at the knee:<ul><li><b>Thigh</b>: radius 0.07 · length 0.3 · position X 0.1 · Y 0.71</li><li><b>Lower leg</b>: radius 0.06 · length 0.36 · position X 0.1 · Y 0.27</li></ul>Then select both, <kbd>Ctrl</kbd>+<kbd>D</kbd> and set <b>X to −0.1</b> on the copy.',
+      check: (app) => legParts(app).length >= 4, show: (app) => buildLegs(app) },
+    { id: 'arms', icon: 'capsule', target: '[data-add="capsule"]',
+      title: de ? '4. Zwei Arme' : '4. Two arms',
+      text: de ? 'Genauso die Arme – wieder zwei Kapseln pro Arm:<ul><li><b>Oberarm</b>: Radius 0,05 · Länge 0,18 · X 0,26 · Y 1,29</li><li><b>Unterarm</b>: Radius 0,045 · Länge 0,17 · X 0,26 · Y 1,02</li></ul>Kopieren und die Kopie auf <b>X −0,26</b> setzen.'
+        : 'The arms work the same – two capsules per arm:<ul><li><b>Upper arm</b>: radius 0.05 · length 0.18 · X 0.26 · Y 1.29</li><li><b>Forearm</b>: radius 0.045 · length 0.17 · X 0.26 · Y 1.02</li></ul>Duplicate and set the copy to <b>X −0.26</b>.',
+      check: (app) => armParts(app).length >= 4, show: (app) => buildArms(app) },
+    { id: 'group', icon: 'group', target: '#outlinerPanel',
+      title: de ? '5. Zum „Mann“ gruppieren' : '5. Group it into “Man”',
+      text: de ? 'Wähle in der <b>Szene</b> alle Körperteile aus (Klick auf das erste, <kbd>Umschalt</kbd>+Klick auf das letzte) und drücke <kbd>Strg</kbd>+<kbd>G</kbd>. Nenne die Gruppe <b>Mann</b>.'
+        : 'In the <b>Scene</b> tree select all body parts (click the first, <kbd>Shift</kbd>-click the last) and press <kbd>Ctrl</kbd>+<kbd>G</kbd>. Name the group <b>Man</b>.',
+      check: (app) => !!manGroup(app) || (!!humanRig(app) && boundCount(app.editor, humanRig(app)) >= 6), show: (app) => { const g = groupMan(app); app.editor.select([g]); } },
+    { id: 'rig', icon: 'bone', target: '[data-add="human"]',
+      title: de ? '6. Ein Skelett' : '6. A skeleton',
+      text: de ? 'Links unter <b>Skelette</b> klickst du auf <b>Mensch</b>. Du siehst jetzt farbige <b>Knochen</b>: blau ist links, rot ist rechts, orange die Mitte. Jeder Knochen ist ein Gelenk – Kopf, Schulter, Oberarm, Unterarm, Hand, Brust, Hüfte, Oberschenkel, Schienbein und Fuß.'
+        : 'Under <b>Skeletons</b> on the left, click <b>Human</b>. You now see colored <b>bones</b>: blue is left, red is right, orange the middle. Every bone is a joint – head, shoulder, upper arm, forearm, hand, chest, hips, thigh, shin and foot.',
+      check: (app) => !!humanRig(app), show: (app) => addSkeleton(app) },
+    { id: 'bind', icon: 'link', target: '#inspectorPanel',
+      title: de ? '7. Den Mann ans Skelett hängen' : '7. Attach the man to the skeleton',
+      text: de ? 'Das Skelett ist ausgewählt? Rechts im Abschnitt <b>Skelett</b> klickst du auf <b>„Modell zuordnen…“</b>. Hake <b>Mann</b> an und lass <b>„Skelett an Modell anpassen“</b> eingeschaltet. Dann <b>„Zuordnen“</b>.<br><br>Slaxx3D hängt jedes Körperteil an den passenden Knochen. Ein Modell aus <b>einem</b> Stück würde stattdessen weich mit den Knochen verformt.'
+        : 'Is the skeleton selected? In the <b>Skeleton</b> section on the right, click <b>“Bind model…”</b>. Tick <b>Man</b> and keep <b>“Fit skeleton to the model”</b> switched on. Then <b>“Bind”</b>.<br><br>Slaxx3D hangs every body part on the matching bone. A model made of <b>one</b> piece would instead bend softly with the bones.',
+      check: (app) => { const r = humanRig(app); return !!r && boundCount(app.editor, r) >= 6; }, show: (app) => bindMan(app) },
+    { id: 'pose', icon: 'rotate',
+      title: de ? '8. Probier’s aus: eine Pose' : '8. Try it: a pose',
+      text: de ? 'Klicke einen Knochen an, z. B. den blauen <b>Oberarm</b>, und drehe ihn mit dem Werkzeug <b>Drehen</b> (<kbd>E</kbd>). Der Arm des Mannes bewegt sich mit! Mit <b>„Grundhaltung“</b> rechts im Skelett-Abschnitt stellst du alles wieder gerade.'
+        : 'Click a bone, e.g. the blue <b>upper arm</b>, and turn it with the <b>Rotate</b> tool (<kbd>E</kbd>). The man’s arm follows! <b>“Rest pose”</b> in the skeleton section on the right straightens everything again.',
+      check: (app) => { const r = humanRig(app); return !!r && ([...rigJoints(r).values()].some(j => Math.abs(j.rotation.x) + Math.abs(j.rotation.y) + Math.abs(j.rotation.z) > 0.05) || walked(app)); },
+      show: (app) => { const r = humanRig(app) || addSkeleton(app); const a = rigJoints(r).get('upperarm_l'); a.rotation.z = 1.2; app.editor.select([a]); } },
+    { id: 'walk', icon: 'play', target: '#inspectorPanel',
+      title: de ? '9. Laufen lassen' : '9. Let him walk',
+      text: de ? 'Wähle das <b>Skelett</b> (oder einen Knochen) und klicke auf <b>„Animation…“</b>. Wähle <b>Gehen</b> – das ist echte Bewegungsaufnahme (Motion Capture). Setze <b>Wiederholungen auf 5</b> und klicke <b>„Animation anwenden“</b>. Mit der <kbd>Leertaste</kbd> spielst du sie ab.'
+        : 'Select the <b>skeleton</b> (or a bone) and click <b>“Animation…”</b>. Choose <b>Walk</b> – that’s real motion capture. Set <b>Repeats to 5</b> and click <b>“Apply animation”</b>. Press <kbd>Space</kbd> to play it.',
+      check: (app) => walked(app), show: (app) => walkMan(app) },
+    { id: 'orbit', icon: 'path', target: '[data-tl="campath"]',
+      title: de ? '10. Die Kamera fährt mit' : '10. The camera comes along',
+      text: de ? 'Klicke unten auf <b>Kamerafahrt…</b> und wähle <b>Kreisfahrt</b>. Als <b>Ziel</b> nimmst du den Knochen <b>Brust</b> des Skeletts – so bleibt die Kamera immer auf den Mann gerichtet, auch wenn er läuft. Dauer etwa so lang wie das Laufen (<b>6 s</b>). Dann <b>„Kamerafahrt anwenden“</b> und mit <kbd>Leertaste</kbd> abspielen!'
+        : 'Click <b>Camera move…</b> at the bottom and choose <b>Orbit</b>. As <b>target</b> pick the skeleton’s <b>Chest</b> bone – so the camera always looks at the man, even while he walks. Duration about as long as the walk (<b>6 s</b>). Then <b>“Apply camera move”</b> and press <kbd>Space</kbd>!',
+      check: (app) => { const c = app.editor.activeCamera(); const tg = c && c.userData.s3d.look ? app.editor.find(c.userData.s3d.look) : null; return !!c && c.userData.s3d.keys.length >= 8 && !!tg && !!humanRig(app) && rigOf(tg) === humanRig(app); },
+      show: async (app) => { await orbitMan(app); app.timeline.fit(); app.viewport.setView('camera'); app.timeline.play(); } },
+    { id: 'done', icon: 'heart',
+      title: de ? 'Super gemacht! 🎉' : 'Well done! 🎉',
+      text: de ? 'Dein Mann läuft und die Kamera kreist um ihn. Ideen für danach:<ul><li>Probiere andere Animationen: <b>Winken</b>, <b>Hampelmann</b>, <b>Tanzen</b> oder <b>Rad schlagen</b>.</li><li>Gib ihm <b>Füße</b> und <b>Hände</b> und ordne ihn neu zu.</li><li>Unter <b>Skelette</b> gibt es auch eine <b>Katze</b> und einen <b>Hund</b> mit eigenen Animationen.</li><li><b>Rendern → Film (MP4)</b> speichert alles als Video.</li></ul>'
+        : 'Your man walks and the camera circles him. Ideas for next:<ul><li>Try other animations: <b>Wave</b>, <b>Jumping jacks</b>, <b>Dance</b> or <b>Cartwheel</b>.</li><li>Give him <b>feet</b> and <b>hands</b> and bind him again.</li><li>Under <b>Skeletons</b> there is also a <b>cat</b> and a <b>dog</b> with their own animations.</li><li><b>Render → Film (MP4)</b> saves everything as a video.</li></ul>' }
+  ];
+}
+
+export const TUTORIALS = [
+  { id: 'table', icon: 'graduation', de: 'Tisch mit Kerze', en: 'Table with candle', dde: 'Modellieren, Material, Licht, Kamera, Bild und Kamerafahrt', den: 'Modeling, material, light, camera, image and camera move' },
+  { id: 'man', icon: 'human', de: 'Laufender Mensch', en: 'Walking person', dde: 'Einfacher Mensch, Skelett, Lauf-Animation und Kamerafahrt', den: 'Simple person, skeleton, walk animation and camera move' }
+];
+
 export class Tutorial {
   constructor(app) {
     this.app = app;
@@ -248,9 +399,10 @@ export class Tutorial {
   }
   get running() { return !!this.el; }
 
-  start() {
+  start(kind = 'table') {
     this.stop();
-    this.steps = steps();
+    this.kind = kind;
+    this.steps = kind === 'man' ? manSteps() : tableSteps();
     this.i = 0;
     this.app.tutEvents.clear();
     this.el = h('div', { class: 'tut' });
@@ -319,10 +471,10 @@ export class Tutorial {
     this.render();
   }
 
-  showMe() {
+  async showMe() {
     const st = this.steps[this.i], app = this.app, ed = app.editor;
     try {
-      st.show(app);
+      await st.show(app);
       ed.emit('hierarchy');
       ed.commit('tutorial');
       app.viewport.needsRender = true;

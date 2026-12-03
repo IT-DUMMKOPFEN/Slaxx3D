@@ -2,7 +2,7 @@
    Done by IT-DUMMKOPFEN – GPL-3.0-or-later */
 import * as THREE from 'three';
 import { DEG, isS3D } from './objects.js';
-import { captureObject, ease } from './animation.js';
+import { captureObject, ease, evaluate } from './animation.js';
 
 /* every preset: f(u, P) → { pos:Vector3, fov? }   (u = 0..1, P = params incl. center, radius, height) */
 const TAU = Math.PI * 2;
@@ -71,7 +71,17 @@ export function applyPath(editor, cam, opts) {
   // look-at target: the chosen object, or a helper target at the center
   let target = opts.target || null;
   const info = targetInfo(editor, target);
-  const center = opts.center || info.center;
+  const center = (opts.center || info.center).clone();
+  let radius = opts.radius || info.radius;
+  if (target && !opts.center) {
+    // the target moves (e.g. a walking character) → circle around the middle of its way
+    const pts = targetTrack(editor, target, start, end);
+    if (pts.length) {
+      const b = new THREE.Box3().setFromPoints(pts), ext = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+      const spread = Math.hypot(ext.x, ext.z);
+      if (spread > 0.3) { center.x = c.x; center.z = c.z; if (!opts.radius) radius = spread / 2 + Math.max(2.5, info.radius * 1.6); }
+    }
+  }
   if (!target && (def ? def.look : opts.custom.look)) {
     target = editor.create('group', { name: editor.uniqueName(opts.targetName || 'Kameraziel') });
     target.position.copy(center);
@@ -81,7 +91,7 @@ export function applyPath(editor, cam, opts) {
   const camPos = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
   const rel = camPos.clone().sub(center);
   const P = Object.assign({}, def ? def.def : {}, {
-    center, radius: opts.radius || info.radius, height: opts.height != null ? opts.height : info.height,
+    center, radius, height: opts.height != null ? opts.height : info.height,
     low: opts.low != null ? opts.low : -center.y + 0.2, high: opts.high != null ? opts.high : info.radius * 1.2,
     turns: opts.turns || (def && def.def.turns) || 1, dir: opts.dir || 1, swing: opts.swing || 60,
     a0: Math.atan2(rel.z, rel.x), camPos, yaw0: cam.rotation.y / DEG, fov0: s.cam.fov
@@ -103,7 +113,7 @@ export function applyPath(editor, cam, opts) {
     let pos, yaw, fov;
     if (opts.custom) {
       const k = sampleCustom(opts.custom, u);
-      const sc = (opts.radius || info.radius) / (opts.custom.radius || info.radius);
+      const sc = radius / (opts.custom.radius || info.radius);
       pos = center.clone().add(new THREE.Vector3().fromArray(k.pos).multiplyScalar(sc));
       yaw = k.rot ? k.rot[1] : null; fov = k.fov;
     } else {
@@ -129,6 +139,23 @@ export function applyPath(editor, cam, opts) {
   editor.emit('keys');
   editor.emit('hierarchy');
   return target;
+}
+
+/** world positions of an (animated) object over a frame range */
+function targetTrack(editor, target, start, end) {
+  const has = (o) => { for (let p = o; p && p !== editor.root; p = p.parent) if (p.userData.s3d && p.userData.s3d.keys && p.userData.s3d.keys.length > 1) return true; let k = false; o.traverse(c => { if (c.userData.s3d && c.userData.s3d.keys && c.userData.s3d.keys.length > 1) k = true; }); return k; };
+  if (!has(target)) return [];
+  const saved = editor.anim.frame, pts = [];
+  const step = Math.max(1, Math.round((end - start) / 40));
+  for (let f = start; f <= end; f += step) {
+    evaluate(editor, f);
+    target.updateWorldMatrix(true, true);
+    const bx = new THREE.Box3().setFromObject(target);
+    pts.push(bx.isEmpty() ? target.getWorldPosition(new THREE.Vector3()) : bx.getCenter(new THREE.Vector3()));
+  }
+  evaluate(editor, saved);
+  editor.forEachObject(o => o.updateMatrixWorld(true));
+  return pts;
 }
 
 function sampleCustom(c, u) {

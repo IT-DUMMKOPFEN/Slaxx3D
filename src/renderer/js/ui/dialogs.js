@@ -28,7 +28,7 @@ export function helpDialog(app, start = 'start') {
   nav.prepend(tut);
   const dlg = modal({ title: t('help.title'), iconName: 'help', body: h('div', { class: 'help' }, nav, art), cls: 'xwide' });
   dlg.el.querySelector('.modal-body').style.padding = '0';
-  tut.onclick = () => { dlg.close(); app.tutorial.start(); };
+  tut.onclick = () => { dlg.close(); app.tutorialChooser(); };
   show(start);
 }
 
@@ -42,6 +42,7 @@ const COMPONENTS = [
   { n: 'FFmpeg', v: '', l: 'GPL-3.0 (Build)', a: '© FFmpeg developers', u: 'https://ffmpeg.org', d: 'comp.ffmpeg' },
   { n: 'ffmpeg-static', v: '', l: 'GPL-3.0', a: '© Eugene Ware, Jannis R. (derhuerst)', u: 'https://github.com/eugeneware/ffmpeg-static', d: 'comp.ffstatic' },
   { n: 'electron-builder', v: '', l: 'MIT', a: '© Loopline Systems', u: 'https://github.com/electron-userland/electron-builder', d: 'comp.builder' },
+  { n: 'CMU Motion Capture Database (13 Clips)', v: '', l: 'frei', a: 'Carnegie Mellon University · BVH: Bruce Hahne', u: 'https://github.com/meshula/cmu-mocap', f: 'CMU-Mocap.txt', d: 'comp.cmu' },
   { n: 'KayKit (10 Pakete, 903 Modelle)', v: '', l: 'CC0', a: '© Kay Lousberg (kaylousberg.com)', u: 'https://github.com/KayKit-Game-Assets', f: 'CC0-KayKit.txt', d: 'comp.kaykit' },
   { n: 'Kenney Starter Kits (75 Modelle)', v: '', l: 'MIT / CC0', a: '© Kenney (kenney.nl)', u: 'https://github.com/KenneyNL', f: 'MIT-Kenney-Starter-Kits.txt', d: 'comp.kenney' },
   { n: 'Inter (Font)', v: '', l: 'SIL OFL 1.1', a: '© The Inter Project Authors (Rasmus Andersson)', u: 'https://github.com/rsms/inter', f: 'OFL-inter.txt', d: 'comp.inter' },

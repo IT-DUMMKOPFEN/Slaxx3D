@@ -93,7 +93,7 @@ export const HELP = {
 <li><b>Abspielen:</b> <kbd>Leertaste</kbd>.</li>
 <li><b>Rendern:</b> Oben rechts <b>Rendern → Film (MP4)</b>.</li>
 </ul>
-<div class="tip">Am besten lernst du Slaxx3D mit dem <b>interaktiven Tutorial</b> (Doktorhut-Symbol oben rechts): Du baust einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren.</div>
+<div class="tip">Am besten lernst du Slaxx3D mit den <b>interaktiven Tutorials</b> (Doktorhut-Symbol oben rechts): Im ersten baust du einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren. Im zweiten baust du einen einfachen Menschen, gibst ihm ein Skelett und lässt ihn laufen.</div>
 <div class="tip">Tipp: Oben gibt es den Schalter <b>Einsteiger / Profi</b>. Im Einsteiger-Modus sind seltene Einstellungen ausgeblendet. Im Profi-Modus siehst du alles.</div>
 <h3>Ansicht steuern</h3>
 <ul><li>Linke Maustaste ziehen: Ansicht drehen</li><li>Rechte oder mittlere Maustaste: verschieben</li><li>Mausrad: zoomen (dorthin, wo die Maus zeigt)</li><li>Doppelklick auf ein Objekt oder <kbd>F</kbd>: Objekt ins Bild holen</li></ul>` },
@@ -168,6 +168,22 @@ export const HELP = {
 <li><b>Boden:</b> eine unendliche Bodenfläche, die Schatten auffängt.</li>
 </ul>
 <div class="tip">Auch die Welt lässt sich animieren: Setze im Reiter Welt Keyframes, z. B. für einen Sonnenuntergang.</div>` },
+    { id: 'rigs', icon: 'bone', title: 'Skelette & fertige Animationen', html: `
+<h2>Skelette & fertige Animationen</h2>
+<p>Unter <b>Hinzufügen → Skelette</b> gibt es fertige Skelette für einen <b>Menschen</b>, eine <b>Katze</b> und einen <b>Hund</b>. Alle wichtigen Gelenke sind schon da: Kopf, Hals, Brust, Bauch, Hüfte, Schultern, Ober- und Unterarme, Hände, Oberschenkel, Schienbeine und Füße – bei Katze und Hund zusätzlich Maul, Pfoten, Sprunggelenke und ein beweglicher Schwanz. <b>Blau</b> ist die linke, <b>Rot</b> die rechte Seite.</p>
+<h3>Ein Modell zuordnen</h3>
+<ol><li>Baue oder lade dein Modell. Es sollte aufrecht stehen und nach vorne (+Z, zur Startkamera) schauen.</li>
+<li>Füge das passende Skelett hinzu und klicke rechts auf <b>„Modell zuordnen…“</b>.</li>
+<li>Wähle das Modell aus und lass <b>„An Modell anpassen“</b> an. Slaxx3D passt Größe und Position des Skeletts an.</li>
+<li><b>Zuordnen</b> – fertig.</li></ol>
+<p>Es ist egal, ob dein Modell aus <b>vielen Teilen</b> oder aus <b>einem Stück</b> besteht: Einzelteile (z. B. Oberarm, Unterarm) hängen starr am passenden Knochen. Ein Modell aus einem Stück wird <b>weich verformt</b> – es biegt sich an Knien, Ellbogen und Hüfte. Unter <b>Verbindung</b> kannst du das auch selbst festlegen.</p>
+<div class="tip">Bei Figuren aus einem Stück, deren Arme abstehen, drückst du vor dem Zuordnen auf <b>T-Pose</b>. Passt ein Knochen nicht genau, verschiebe ihn mit <kbd>W</kbd>, bevor du zuordnest. Mit <b>„Vom Skelett lösen“</b> kannst du jederzeit neu anfangen.</div>
+<h3>Selbst animieren</h3>
+<p>Knochen anklicken (sie sind durch das Modell hindurch sichtbar) und mit <b>Drehen</b> (<kbd>E</kbd>) bewegen. Mit Auto-Key entstehen dabei Keyframes – genau wie bei anderen Objekten. <b>Grundhaltung</b> stellt alles gerade, <b>Links → Rechts</b> spiegelt eine Haltung auf die andere Seite.</p>
+<h3>Fertige Animationen</h3>
+<p>Mit <b>„Animation…“</b> legst du fertige Bewegungen auf das Skelett. Für den <b>Menschen</b> gibt es echte <b>Motion-Capture-Aufnahmen</b> der Carnegie Mellon University: Gehen, Joggen, Rennen, Hochspringen, Weitsprung, Hampelmann, Winken, Boxen, Tanzen, Hinsetzen, Ball schießen, Dehnen und Rad schlagen – dazu Stehen & atmen, Nicken, Kopf schütteln, Jubeln und Verbeugen. <b>Hund</b> und <b>Katze</b> können Gehen, Traben, Rennen, Sitzen, Hinlegen, Springen, Umschauen und mehr.</p>
+<p><b>Wiederholungen</b> gelten für Bewegungen in Schleife (z. B. Gehen). <b>Auf der Stelle</b> lässt die Figur am Platz laufen – praktisch, wenn du sie selbst über die Bühne bewegen willst. Die Animation landet als ganz normale Keyframes in der Zeitleiste und lässt sich danach weiter bearbeiten.</p>
+<div class="tip">Für eine Kamerafahrt um eine laufende Figur wählst du als <b>Ziel</b> einen Knochen, z. B. <b>Brust</b>. Die Kamera kreist dann um den ganzen Weg und schaut immer auf die Figur.</div>` },
     { id: 'anim', icon: 'film', title: 'Animation', html: `
 <h2>Animation mit Keyframes</h2>
 <p>Ein <b>Keyframe</b> speichert zu einem Zeitpunkt Position, Drehung, Größe, Sichtbarkeit, Farbe, Leuchten sowie Licht- und Kamerawerte eines Objekts. Dazwischen rechnet Slaxx3D die Bewegung aus.</p>
@@ -230,7 +246,7 @@ export const HELP = {
 <li><b>Play:</b> <kbd>Space</kbd>.</li>
 <li><b>Render:</b> top right <b>Render → Film (MP4)</b>.</li>
 </ul>
-<div class="tip">The best way to learn Slaxx3D is the <b>interactive tutorial</b> (graduation cap icon at the top right): you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table.</div>
+<div class="tip">The best way to learn Slaxx3D are the <b>interactive tutorials</b> (graduation cap icon at the top right): in the first one you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table. In the second one you build a simple person, give it a skeleton and make it walk.</div>
 <div class="tip">Tip: at the top there is the <b>Beginner / Pro</b> switch. Beginner mode hides rarely used settings, Pro mode shows everything.</div>
 <h3>Viewport navigation</h3>
 <ul><li>Drag left mouse: orbit</li><li>Right or middle mouse: pan</li><li>Mouse wheel: zoom (towards the cursor)</li><li>Double-click an object or press <kbd>F</kbd>: frame it</li></ul>` },
@@ -305,6 +321,22 @@ export const HELP = {
 <li><b>Ground:</b> an infinite ground plane that catches shadows.</li>
 </ul>
 <div class="tip">The world can be animated too: set keyframes in the World tab, e.g. for a sunset.</div>` },
+    { id: 'rigs', icon: 'bone', title: 'Skeletons & ready-made animations', html: `
+<h2>Skeletons & ready-made animations</h2>
+<p>Under <b>Add → Skeletons</b> you find ready-made skeletons for a <b>human</b>, a <b>cat</b> and a <b>dog</b>. All important joints are there: head, neck, chest, belly, hips, shoulders, upper arms and forearms, hands, thighs, shins and feet – cat and dog also have a jaw, paws, hocks and a bendable tail. <b>Blue</b> is the left side, <b>red</b> the right side.</p>
+<h3>Bind a model</h3>
+<ol><li>Build or load your model. It should stand upright and look forward (+Z, towards the start camera).</li>
+<li>Add the matching skeleton and click <b>“Bind model…”</b> on the right.</li>
+<li>Choose the model and keep <b>“Fit to model”</b> on. Slaxx3D adjusts the size and position of the skeleton.</li>
+<li><b>Bind</b> – done.</li></ol>
+<p>It doesn’t matter whether your model has <b>many parts</b> or is <b>one piece</b>: separate parts (e.g. upper arm, forearm) hang rigidly on the matching bone. A model made of one piece <b>bends softly</b> at knees, elbows and hips. Under <b>Binding</b> you can choose this yourself.</p>
+<div class="tip">For one-piece characters with arms sticking out, press <b>T-pose</b> before binding. If a bone doesn’t fit exactly, move it with <kbd>W</kbd> before you bind. <b>“Release from skeleton”</b> lets you start over any time.</div>
+<h3>Animate it yourself</h3>
+<p>Click a bone (bones are visible through the model) and turn it with <b>Rotate</b> (<kbd>E</kbd>). With Auto-Key this creates keyframes – just like with other objects. <b>Rest pose</b> straightens everything, <b>Left → right</b> mirrors a pose to the other side.</p>
+<h3>Ready-made animations</h3>
+<p><b>“Animation…”</b> puts ready-made movements on the skeleton. For the <b>human</b> there is real <b>motion capture</b> from Carnegie Mellon University: walk, jog, run, jump, long jump, jumping jacks, wave, boxing, dance, sit down, kick, stretch and cartwheel – plus idle, nod, shake head, cheer and bow. <b>Dog</b> and <b>cat</b> can walk, trot, run, sit, lie down, jump, look around and more.</p>
+<p><b>Repeats</b> apply to looping movements (e.g. walk). <b>In place</b> keeps the character on the spot – handy if you want to move it across the stage yourself. The animation ends up as normal keyframes in the timeline and can be edited further.</p>
+<div class="tip">For a camera move around a walking character, choose a bone such as <b>Chest</b> as <b>target</b>. The camera then circles the whole way and always looks at the character.</div>` },
     { id: 'anim', icon: 'film', title: 'Animation', html: `
 <h2>Animation with keyframes</h2>
 <p>A <b>keyframe</b> stores an object’s position, rotation, size, visibility, color, glow and light/camera values at one point in time. Slaxx3D calculates the motion in between.</p>

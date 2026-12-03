@@ -77,7 +77,7 @@ export class Outliner {
       tw.append(ic('chevron'));
       tw.onclick = (e) => { e.stopPropagation(); if (this.collapsed.has(s.id)) this.collapsed.delete(s.id); else this.collapsed.add(s.id); this.render(); };
     }
-    const tIcon = ic(typeIcon(s.type), 'ic ti' + (LIGHT_TYPES.has(s.type) ? ' light' : s.type === 'joint' ? ' joint' : s.type === 'camera' ? ' camera' : ''));
+    const tIcon = ic(s.rig ? ({ human: 'human', cat: 'cat', dog: 'dog' }[s.rig.kind] || 'bone') : s.joint && s.joint.bone ? 'bone' : s.skin ? 'human' : typeIcon(s.type), 'ic ti' + (LIGHT_TYPES.has(s.type) ? ' light' : s.type === 'joint' ? ' joint' : s.type === 'camera' ? ' camera' : ''));
     const name = h('span', { class: 'tn' }, o.name || t(typeNameKey(s.type)));
     if (s.type === 'camera' && ed.activeCamera() === o) name.append(h('span', { style: { color: 'var(--ok)', marginLeft: '6px', fontSize: '10.5px', fontWeight: 700 } }, '● ' + t('ui.active')));
     row.append(tw, tIcon, name);

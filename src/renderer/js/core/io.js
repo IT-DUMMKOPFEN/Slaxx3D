@@ -11,6 +11,7 @@ import { STLExporter } from 'three/addons/exporters/STLExporter.js';
 import { isS3D, MESH_TYPES, DEG } from './objects.js';
 import { readMaterial, defaultMaterial } from './materials.js';
 import { evaluate } from './animation.js';
+import { bakeSkinned } from './rigs.js';
 
 /* ---------------- gzip ---------------- */
 async function gzip(bytes) {
@@ -155,17 +156,19 @@ function finishImport(root, baseName, editor) {
 /* ---------------- export ---------------- */
 
 /** builds a clean three.js scene (no editor helpers) mirroring the editor objects. map: s3d object → export node */
-function buildExportScene(editor, { lights = true, cameras = true } = {}) {
+function buildExportScene(editor, { lights = true, cameras = true, bake = false } = {}) {
   const scene = new THREE.Scene();
   scene.name = 'Slaxx3D';
-  const map = new Map();
+  const map = new Map(), skins = [];
   const conv = (o) => {
     const s = o.userData.s3d;
     let n;
     if (MESH_TYPES.has(s.type)) {
       const m = o.material.clone();
       if (o.material.map) { m.map = o.material.map; }
-      n = new THREE.Mesh(o.geometry, m);
+      if (o.isSkinnedMesh && bake) n = new THREE.Mesh(bakeSkinned(o), m);
+      else if (o.isSkinnedMesh) { n = new THREE.SkinnedMesh(o.geometry, m); skins.push([o, n]); }
+      else n = new THREE.Mesh(o.geometry, m);
     } else if (s.type === 'camera' && cameras) {
       n = new THREE.PerspectiveCamera(o.fov, 16 / 9, o.near, o.far);
     } else if (lights && (s.type === 'sun' || s.type === 'point' || s.type === 'spot')) {
@@ -183,6 +186,11 @@ function buildExportScene(editor, { lights = true, cameras = true } = {}) {
     return n;
   };
   for (const c of editor.root.children) if (isS3D(c)) scene.add(conv(c));
+  // skinned meshes: same skeleton, made of the exported joint nodes (Blender gets an armature)
+  for (const [o, n] of skins) {
+    const bones = o.skeleton.bones.map(b => map.get(b) || new THREE.Bone());
+    n.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses.map(m => m.clone())), o.bindMatrix.clone());
+  }
   // ensure unique names (Blender + animation binding)
   const used = new Set();
   scene.traverse(n => { if (n === scene) return; let nm = n.name || 'Object', i = 1; while (used.has(nm)) nm = `${n.name}.${String(i++).padStart(3, '0')}`; n.name = nm; used.add(nm); });
@@ -227,12 +235,12 @@ export async function exportGLTF(editor, { binary = true, animation = true } = {
 }
 
 export function exportOBJ(editor) {
-  const { scene } = buildExportScene(editor, { lights: false, cameras: false });
+  const { scene } = buildExportScene(editor, { lights: false, cameras: false, bake: true });
   return new TextEncoder().encode('# Slaxx3D – Done by IT-DUMMKOPFEN\n' + new OBJExporter().parse(scene));
 }
 
 export function exportSTL(editor) {
-  const { scene } = buildExportScene(editor, { lights: false, cameras: false });
+  const { scene } = buildExportScene(editor, { lights: false, cameras: false, bake: true });
   // STL is Z-up by convention (3D printing)
   scene.rotation.x = Math.PI / 2;
   scene.updateMatrixWorld(true);

@@ -7,6 +7,7 @@ import { Atmosphere, defaultWorld } from './atmosphere.js';
 import { evaluate, captureObject, setKey, removeKey, captureWorld, clampJoint } from './animation.js';
 import { forgetImage } from './materials.js';
 import { subsetFont, ensureFont } from './fonts.js';
+import { bindSkins, refreshRigs } from './rigs.js';
 
 export const FORMAT = 'slaxx3d';
 export const FORMAT_VERSION = 1;
@@ -90,6 +91,7 @@ export class Editor extends EventTarget {
       const s = o.userData.s3d;
       if (s.type === 'text' && (!fontId || s.params.font === fontId)) updateObject(o, this.assets, { geometry: true });
     });
+    bindSkins(this);
     this.emit('hierarchy');
   }
   addGeometry(geometry) {
@@ -118,6 +120,7 @@ export class Editor extends EventTarget {
     // keep only top-most
     objs = objs.filter(o => !objs.some(p => p !== o && this.isAncestor(p, o)));
     for (const o of objs) { o.parent.remove(o); disposeObject(o); }
+    bindSkins(this);
     if (this.render.camera && !this.find(this.render.camera)) this.render.camera = null;
     this.selection = this.selection.filter(o => this.find(o.userData.s3d.id));
     this.emit('hierarchy');
@@ -152,6 +155,7 @@ export class Editor extends EventTarget {
       (o.parent || this.root).add(c);
       out.push(c);
     }
+    bindSkins(this); refreshRigs(this);
     this.emit('hierarchy');
     return out;
   }
@@ -218,6 +222,7 @@ export class Editor extends EventTarget {
 
   updateObj(obj, opts = {}) {
     updateObject(obj, this.assets, opts);
+    if (opts.geometry && obj.isSkinnedMesh) bindSkins(this);
     this.emit('object', obj);
   }
 
@@ -263,8 +268,8 @@ export class Editor extends EventTarget {
       if (!s.look) return;
       const t = this.find(s.look);
       if (!t || t === o) return;
-      o.updateMatrixWorld(true);
-      t.updateMatrixWorld(true);
+      o.updateWorldMatrix(true, false);
+      t.updateWorldMatrix(true, false);
       const tp = new THREE.Vector3().setFromMatrixPosition(t.matrixWorld);
       o.lookAt(tp);
     });
@@ -330,6 +335,7 @@ export class Editor extends EventTarget {
     this._muted++;
     for (const c of this.root.children.slice()) { if (isS3D(c)) { this.root.remove(c); disposeObject(c); } }
     (d.objects || []).forEach(od => this.root.add(deserializeObject(od, this.assets)));
+    bindSkins(this); refreshRigs(this);
     this.world = Object.assign(defaultWorldMerge(d.world));
     this.anim = Object.assign(defaultAnim(), d.anim || {});
     if (!this.anim.worldKeys) this.anim.worldKeys = [];

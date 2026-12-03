@@ -9,6 +9,7 @@ import { MESH_TYPES, LIGHT_TYPES, DEG, typeNameKey, isS3D } from '../core/object
 import { captureObject, clampJoint, hasKey } from '../core/animation.js';
 import { typeIcon } from './outliner.js';
 import { fontDialog } from './fontdlg.js';
+import { rigSection } from './rigdlg.js';
 
 const TEX_NAMES = Object.keys(PROCEDURAL);
 const texCache = {};
@@ -127,11 +128,13 @@ export class Inspector {
     const nameInp = h('input', { class: 'name', value: o.name || '', spellcheck: 'false' });
     nameInp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') nameInp.blur(); });
     nameInp.addEventListener('change', () => { o.name = nameInp.value.trim() || o.name; ed.commit('rename'); ed.emit('hierarchy'); });
-    B.append(h('div', { class: 'insp-head' }, ic(typeIcon(s.type)), nameInp));
-    B.append(h('div', { class: 'insp-type' }, t(typeNameKey(s.type)) + (s.locked ? ' · ' + t('ui.locked') : '')));
+    B.append(h('div', { class: 'insp-head' }, ic(s.rig ? ({ human: 'human', cat: 'cat', dog: 'dog' }[s.rig.kind] || 'bone') : s.joint && s.joint.bone ? 'bone' : typeIcon(s.type)), nameInp));
+    B.append(h('div', { class: 'insp-type' }, (s.rig ? t('rig.typeName') : t(typeNameKey(s.type))) + (s.locked ? ' · ' + t('ui.locked') : '')));
 
     // keyframes
     B.append(this.keySection(objs));
+    const rs = rigSection(this.app, o);
+    if (rs) B.append(rs);
 
     // transform
     const tr = h('div', { class: 'sec' }, h('div', { class: 'sec-title' }, t('insp.transform')));

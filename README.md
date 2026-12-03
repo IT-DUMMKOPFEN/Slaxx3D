@@ -15,6 +15,8 @@ Frei für alle (GPL-3.0). Für Windows, macOS (Apple Silicon) und Linux (AppImag
 - **Steine & Asteroiden:** kantige Brocken mit einstellbarer Anzahl an Ecken, Unregelmäßigkeit, Streckung, Kratern und Zerklüftung, dazu Zufallsform per Würfeln und die Vorlagen Kiesel, Stein, Felsbrocken, Kristall und Asteroid.
 - **3D-Text mit Systemschriften:** jede installierte Schrift (Windows, macOS, Linux) oder eine eigene TTF/OTF-Datei. Die benutzten Zeichen werden im Projekt mitgespeichert.
 - **Modell-Bibliothek mit 978 freien Modellen** und Vorschaubildern (KayKit, CC0 · Kenney Starter Kits, MIT/CC0): Möbel, Restaurant, Stadt, Weltraum, Halloween, Dungeon, Mittelalter-Hexfelder, Figuren, Fahrzeuge. Suche auf Deutsch und Englisch, funktioniert offline.
+- **Skelette für Mensch, Katze und Hund** mit allen wichtigen Gelenken (Kopf, Hals, Brust, Hüfte, Schultern, Ober-/Unterarme, Hände, Oberschenkel, Schienbeine, Füße; bei Tieren dazu Maul, Pfoten und Schwanz). Ein fertiges Modell wird per Klick zugeordnet – egal ob aus vielen Teilen (starr an den Knochen) oder aus einem Stück (weiche Verformung, automatische Gewichtung).
+- **Fertige Animationen:** 13 Motion-Capture-Aufnahmen der CMU für den Menschen (Gehen, Joggen, Rennen, Springen, Weitsprung, Hampelmann, Winken, Boxen, Tanzen, Hinsetzen, Ball schießen, Dehnen, Rad schlagen) plus Stehen, Nicken, Kopf schütteln, Jubeln und Verbeugen; für Hund und Katze Gehen, Traben, Rennen, Sitzen, Hinlegen, Springen, Umschauen, Schwanzwedeln, Bellen, Strecken. Mit Wiederholungen, Tempo und „auf der Stelle“.
 - **Kombinieren:** gruppieren, unterordnen (Drag & Drop im Szenenbaum) und **zusammenlegen** per Boolescher Operation (Vereinen, Abziehen, Schnittmenge).
 - **Gelenke:** Scharnier (1 Achse), Kugelgelenk und fest, jeweils mit Winkelgrenzen. Gelenkketten für Arme, Beine, Roboter und Türen. Mit dem Drehpunkt-Modus lässt sich der Drehpunkt verschieben, ohne die Teile zu bewegen.
 - **Material & Texturen:** Vorlagen (Kunststoff, Metall, Chrom, Gold, Glas, Gummi, Lack, Leuchtend …), Metall/Rauheit/Glas/Leuchten, eingebaute Muster (Holz, Marmor, Stein, Gras, Ziegel, Schachbrett …) oder eigene Bilder. Wie oft die Textur wiederholt wird, wählst du per Klick (1×–8× oder eigene Zahl), dazu Relief. Bei Gruppen gilt das Material für alle enthaltenen Körper.
@@ -22,7 +24,7 @@ Frei für alle (GPL-3.0). Für Windows, macOS (Apple Silicon) und Linux (AppImag
 - **Atmosphäre:** Farbe, Verlauf oder echter **Himmel** mit Sonnenstand, Dunst und Wolken (Vorlagen Morgen, Mittag, Abend, Dämmerung, Nacht). Dazu **Nebel** (linear oder dicht), Umgebungslicht, Spiegelungen, Belichtung und unendlicher Boden.
 - **Animation:** Keyframes für alle Objekte, Lichter, Kameras und die Welt. Auto-Key, Zeitleiste mit verschiebbaren Keys und Übergängen (weich, linear, beschleunigen, abbremsen, Sprung).
 - **Kamerafahrten:** Kreisfahrt 360°, Schraube 720°, Rundumblick, Quadrat, Ran-/Wegfahrt, Kranfahrt, Überflug, Schwenk, Acht, Vertigo-Effekt und Aufstieg. Eigene Kamerafahrten lassen sich als Vorlage speichern.
-- **Interaktives Tutorial (DE/EN):** Tisch, Stuhl, Tischdecke und Teller mit Kerze und Flamme bauen, Licht und Kamera stimmungsvoll setzen, ein Bild rendern und die Kamera um den Tisch fahren lassen. Bei jedem Schritt gibt es „Zeig’s mir“.
+- **Zwei interaktive Tutorials (DE/EN):** (1) Tisch, Stuhl, Tischdecke und Teller mit Kerze und Flamme bauen, Licht und Kamera stimmungsvoll setzen, ein Bild rendern und die Kamera um den Tisch fahren lassen. (2) Einen einfachen Menschen bauen, ihm ein Skelett geben, ihn laufen lassen und die Kamera um ihn kreisen lassen. Bei jedem Schritt gibt es „Zeig’s mir“.
 - **Echtzeit-Ansicht** plus eine **Render-Vorschau** im kleinen Fenster, die auf Wunsch fotorealistisch mit dem **Pathtracer** weiterrechnet.
 - **Export:**
   - **PNG** mit Größen-Vorschlägen (720p, 1080p, 1440p, 4K, 8K, 9:16, Quadrat, eigene Größe), transparentem Hintergrund oder als Bildfolge.
@@ -90,6 +92,7 @@ Objekttypen: `box sphere cylinder cone pyramid torus knot capsule plane disc ico
 | Droid Sans (Schrift für 3D-Text, aus three.js) | Apache-2.0 |
 | [KayKit](https://github.com/KayKit-Game-Assets) von Kay Lousberg – 10 Pakete, 903 Modelle | CC0 |
 | [Kenney Starter Kits](https://github.com/KenneyNL) – 5 Pakete, 75 Modelle | MIT / CC0 (Mini Arena) |
+| [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu) (BVH: Bruce Hahne, [meshula/cmu-mocap](https://github.com/meshula/cmu-mocap)) – 13 Aufnahmen, umgerechnet mit `tools/anim/cmu2s3d.mjs` | frei („free for use in research and commercial projects“) |
 
 Die Lizenztexte liegen im Ordner [`licenses/`](licenses) und sind in der App unter **Info** einsehbar. Icons, Logo, prozedurale Texturen und Oberfläche sind eigene Arbeit.
 
@@ -99,4 +102,7 @@ Slaxx3D selbst steht unter der **GNU General Public License v3.0 oder neuer**, s
 
 ### English
 
-Slaxx3D is a free, simple 3D modeling and animation program for Windows, macOS (Apple Silicon) and Linux. You build scenes from primitives, combine them (groups, booleans), add joints, materials, textures, lights, sky and fog, and animate everything with keyframes. Export to PNG (with size presets), MP4, stereo 3D (anaglyph red/cyan and red/green, side-by-side, top/bottom) and GLB/glTF/OBJ/STL for Blender. A built-in library offers 978 free models (KayKit CC0, Kenney MIT/CC0) with preview images. It has its own `.s3d` project format, beginner and pro modes, day and night themes, and German/English UI and help, including a short history of 3D graphics. Licensed under GPL-3.0. *Done by IT-DUMMKOPFEN.*
+Slaxx3D is a free, simple 3D modeling and animation program for Windows, macOS (Apple Silicon) and Linux. You build scenes from primitives, combine them (groups, booleans), add joints, materials, textures, lights, sky and fog, and animate everything with keyframes. Export to PNG (with size presets), MP4, stereo 3D (anaglyph red/cyan and red/green, side-by-side, top/bottom) and GLB/glTF/OBJ/STL for Blender. A built-in library offers 978 free models (KayKit CC0, Kenney MIT/CC0) with preview images. Skeletons for a human, a cat and a dog bind any model (separate parts or one bending mesh) and come with ready-made animations, including 13 CMU motion-capture clips. Two interactive tutorials (table with candle, walking person). It has its own `.s3d` project format, beginner and pro modes, day and night themes, and German/English UI and help, including a short history of 3D graphics. Licensed under GPL-3.0. *Done by IT-DUMMKOPFEN.*
+
+
+*The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.*

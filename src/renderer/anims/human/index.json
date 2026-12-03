@@ -1,0 +1,119 @@
+[
+ {
+  "id": "walk",
+  "de": "Gehen",
+  "en": "Walk",
+  "loop": true,
+  "n": 29,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 16_15"
+ },
+ {
+  "id": "jog",
+  "de": "Joggen",
+  "en": "Jog",
+  "loop": true,
+  "n": 19,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 16_35"
+ },
+ {
+  "id": "run",
+  "de": "Rennen",
+  "en": "Run",
+  "loop": true,
+  "n": 19,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 09_01"
+ },
+ {
+  "id": "jump",
+  "de": "Hochspringen",
+  "en": "Jump",
+  "loop": false,
+  "n": 65,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 16_01"
+ },
+ {
+  "id": "longjump",
+  "de": "Weitsprung",
+  "en": "Long jump",
+  "loop": false,
+  "n": 59,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 16_05"
+ },
+ {
+  "id": "jacks",
+  "de": "Hampelmann",
+  "en": "Jumping jacks",
+  "loop": false,
+  "n": 223,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 13_29"
+ },
+ {
+  "id": "wave",
+  "de": "Winken",
+  "en": "Wave",
+  "loop": false,
+  "n": 298,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 13_26"
+ },
+ {
+  "id": "box",
+  "de": "Boxen",
+  "en": "Boxing",
+  "loop": false,
+  "n": 298,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 02_05"
+ },
+ {
+  "id": "dance",
+  "de": "Tanzen",
+  "en": "Dance",
+  "loop": false,
+  "n": 232,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 05_02"
+ },
+ {
+  "id": "sit",
+  "de": "Hinsetzen & aufstehen",
+  "en": "Sit down & stand up",
+  "loop": false,
+  "n": 480,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 13_01"
+ },
+ {
+  "id": "kick",
+  "de": "Ball schießen",
+  "en": "Kick",
+  "loop": false,
+  "n": 165,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 10_01"
+ },
+ {
+  "id": "stretch",
+  "de": "Dehnen",
+  "en": "Stretch",
+  "loop": false,
+  "n": 234,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 42_01"
+ },
+ {
+  "id": "cartwheel",
+  "de": "Rad schlagen",
+  "en": "Cartwheel",
+  "loop": false,
+  "n": 98,
+  "fps": 25,
+  "src": "CMU Graphics Lab Motion Capture Database, 49_06"
+ }
+]

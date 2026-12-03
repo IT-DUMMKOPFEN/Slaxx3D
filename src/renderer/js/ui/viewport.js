@@ -192,7 +192,14 @@ export class Viewport extends EventTarget {
       const o = b.userData.target;
       b.box.makeEmpty();
       o.updateMatrixWorld(true);
-      o.traverse(c => { if (c.isMesh && !c.userData.editorOnly) b.box.expandByObject(c); });
+      const js = o.userData.s3d && o.userData.s3d.joint;
+      if (js && js.tip) {
+        // a bone of a skeleton: only the bone itself
+        b.box.expandByPoint(new THREE.Vector3().setFromMatrixPosition(o.matrixWorld));
+        b.box.expandByPoint(new THREE.Vector3().fromArray(js.tip).applyMatrix4(o.matrixWorld));
+        const sc = new THREE.Vector3(); o.getWorldScale(sc);
+        b.box.expandByScalar(0.02 * sc.x);
+      } else o.traverse(c => { if (c.isMesh && !c.userData.editorOnly) { if (c.isSkinnedMesh) c.boundingBox = null; b.box.expandByObject(c); } });
       if (b.box.isEmpty()) b.box.setFromCenterAndSize(o.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0.3, 0.3, 0.3));
       b.visible = o.visible;
     }
@@ -241,6 +248,13 @@ export class Viewport extends EventTarget {
     ray.layers.enableAll();
     ray.setFromCamera(ndc, this.activeViewCamera());
     const hits = ray.intersectObjects(this.editor.root.children, true);
+    const okVis = (o) => { let vis = o.visible; o.traverseAncestors(a => { if (!a.visible) vis = false; }); return vis; };
+    // skeleton bones are drawn through the model → they win when hit
+    if (this.opts.helpers) for (const hit of hits) {
+      if (!hit.object.userData.isBone || hit.object.isLine || !okVis(hit.object)) continue;
+      let o = hit.object; while (o && !isS3D(o)) o = o.parent;
+      if (o && !o.userData.s3d.locked) return o;
+    }
     for (const hit of hits) {
       let o = hit.object;
       if (!o.visible) continue;
@@ -269,6 +283,11 @@ export class Viewport extends EventTarget {
         c.layers.disable(LAYER_EDITOR);
         return c;
       }
+      // the scene camera is gone → back to the free view (otherwise the picture would be squeezed into the letterbox)
+      this.view = 'persp';
+      this.orbit.enabled = true;
+      this.camera.fov = 45; this.camera.updateProjectionMatrix();
+      this.emit && this.emit('view', 'persp');
     }
     return this.camera;
   }

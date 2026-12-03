@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { PRIM, buildGeometry, defaultParams } from './geometry.js';
 import { defaultMaterial, applyMaterial } from './materials.js';
+import { attachSkinAttributes } from './skin.js';
 
 export const LAYER_EDITOR = 1;
 export const MESH_TYPES = new Set([...Object.keys(PRIM), 'mesh']);
@@ -85,7 +86,37 @@ function cameraHelper() {
   return markEditor(grp);
 }
 
+/* bones of a skeleton: x-ray shapes from the joint to the bone end, always visible through the model */
+const boneMats = {};
+function boneMat(color, wire) {
+  const k = color + (wire ? 'w' : '');
+  if (!boneMats[k]) boneMats[k] = wire
+    ? new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.95, depthTest: false })
+    : new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
+  return boneMats[k];
+}
+function boneHelper(j) {
+  const grp = new THREE.Group();
+  const tip = new THREE.Vector3().fromArray(j.tip);
+  const len = Math.max(0.005, tip.length());
+  const col = /_l$/.test(j.bone || '') ? '#4fa3ff' : /_r$/.test(j.bone || '') ? '#ff6b7a' : '#ffb347';
+  const w = Math.max(0.006, Math.min(0.045, len * 0.13));
+  const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(w, len * 0.18, 0), new THREE.Vector3(0, len * 0.18, w), new THREE.Vector3(-w, len * 0.18, 0), new THREE.Vector3(0, len * 0.18, -w), new THREE.Vector3(0, len, 0)];
+  const idx = [0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1];
+  const g = new THREE.BufferGeometry().setFromPoints(pts); g.setIndex(idx);
+  const m = new THREE.Mesh(g, boneMat(col)); m.renderOrder = 998; m.userData.isBone = true;
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), boneMat(col, true)); e.renderOrder = 999; e.userData.isBone = true;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(w * 0.75, 12, 8), boneMat(col)); ball.renderOrder = 998; ball.userData.isBone = true;
+  const bone = new THREE.Group(); bone.add(m, e);
+  bone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().normalize());
+  grp.add(bone, ball);
+  markEditor(grp);
+  grp.traverse(c => { c.userData.isBone = true; });
+  return grp;
+}
+
 function jointHelper(j) {
+  if (j.tip) return boneHelper(j);
   const grp = new THREE.Group();
   const col = j.kind === 'fixed' ? '#9db2d6' : '#ff9f3a';
   grp.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), hmat(col)));
@@ -147,10 +178,16 @@ export function createObject(type, data = {}, assets) {
     else s.params = Object.assign(defaultParams(type), data.params || {});
     s.mat = Object.assign(defaultMaterial(), data.mat || {});
     s.cast = data.cast !== false; s.recv = data.recv !== false;
-    const geo = type === 'mesh'
+    let geo = type === 'mesh'
       ? (assets.geometries[s.geo] ? assets.geometries[s.geo].geometry : new THREE.BoxGeometry(1, 1, 1))
       : buildGeometry(type, s.params);
-    obj = new THREE.Mesh(geo);
+    if (data.skin) {
+      // bound to a skeleton: own geometry copy with skin weights, bones are attached later (rigs.bindSkins)
+      s.skin = JSON.parse(JSON.stringify(data.skin));
+      if (type === 'mesh') geo = geo.clone();
+      obj = new THREE.SkinnedMesh(geo);
+      obj.frustumCulled = false;
+    } else obj = new THREE.Mesh(geo);
   } else if (LIGHT_TYPES.has(type)) {
     s.light = Object.assign(defaultLight(type), data.light || {});
     if (type === 'sun') obj = new THREE.DirectionalLight();
@@ -173,8 +210,10 @@ export function createObject(type, data = {}, assets) {
     obj = new THREE.Group();
   } else {
     obj = new THREE.Group();
+    if (data.rig) s.rig = Object.assign({}, data.rig);
   }
   obj.userData.s3d = s;
+  if (obj.isSkinnedMesh) attachSkinAttributes(obj);
   obj.name = data.name || '';
   if (data.pos) obj.position.fromArray(data.pos);
   if (data.rot) obj.rotation.set(data.rot[0] * DEG, data.rot[1] * DEG, data.rot[2] * DEG);
@@ -192,6 +231,7 @@ export function updateObject(obj, assets, opts = {}) {
       const g = buildGeometry(s.type, s.params);
       obj.geometry.dispose();
       obj.geometry = g;
+      if (s.skin) attachSkinAttributes(obj);
     }
     applyMaterial(obj, s.mat, assets);
     obj.castShadow = s.cast;
@@ -257,6 +297,8 @@ export function serializeObject(obj) {
   if (s.light) d.light = Object.assign({}, s.light);
   if (s.cam) d.cam = Object.assign({}, s.cam);
   if (s.joint) d.joint = JSON.parse(JSON.stringify(s.joint));
+  if (s.rig) d.rig = Object.assign({}, s.rig);
+  if (s.skin) d.skin = JSON.parse(JSON.stringify(s.skin));
   if (s.keys && s.keys.length) d.keys = JSON.parse(JSON.stringify(s.keys));
   const kids = obj.children.filter(isS3D);
   if (kids.length) d.children = kids.map(serializeObject);
@@ -274,7 +316,7 @@ export function disposeObject(obj) {
     if (c.userData.editorOnly) return;
     if (c.isMesh) {
       const s = c.userData.s3d;
-      if (!(s && s.type === 'mesh')) c.geometry && c.geometry.dispose();
+      if (!(s && s.type === 'mesh') || c.isSkinnedMesh) c.geometry && c.geometry.dispose();
       if (c.material && c.material.map) c.material.map.dispose();
       if (c.material) c.material.dispose();
     }
