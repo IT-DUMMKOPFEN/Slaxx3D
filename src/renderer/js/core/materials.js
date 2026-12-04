@@ -195,6 +195,10 @@ export function applyMaterial(mesh, m, assets) {
     if (!wantBump && mat.bumpMap) { mat.bumpMap = null; mat.needsUpdate = true; }
     mat.bumpScale = (m.bump || 0) * 3;
   }
+  // "texture glows": the picture itself lights up (stars, screens, neon signs)
+  const wantEm = !!(m.emitMap && mat.map);
+  if (wantEm && mat.emissiveMap !== mat.map) { mat.emissiveMap = mat.map; mat.needsUpdate = true; }
+  if (!wantEm && mat.emissiveMap) { mat.emissiveMap = null; mat.needsUpdate = true; }
   return mat;
 }
 

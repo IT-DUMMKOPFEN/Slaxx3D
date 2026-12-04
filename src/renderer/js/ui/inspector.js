@@ -418,6 +418,7 @@ export class Inspector {
     const glow = h('div', { class: 'sec' }, h('div', { class: 'sec-title' }, t('mat.glow')));
     glow.append(row(t('insp.color'), colorField({ value: m.emissive === '#000000' ? '#7fc4ff' : m.emissive, onChange: (v, f) => ch((mm) => { mm.emissive = v; if (!mm.glow) mm.glow = 1; }, f) })));
     glow.append(row(t('mat.glowStrength'), this.reg(slider({ value: m.glow, min: 0, max: 10, step: 0.1, prec: 1, onChange: (v, f) => ch((mm) => { mm.glow = v; if (mm.emissive === '#000000') mm.emissive = '#7fc4ff'; }, f) }), () => m.glow)));
+    if (m.map) glow.append(row(t('mat.emitMap'), toggle({ value: !!m.emitMap, onChange: (v) => { ch((mm) => { mm.emitMap = v; if (v && !mm.glow) { mm.glow = 1; mm.emissive = '#ffffff'; } }, true); } })));
     B.append(glow);
 
     // textures
