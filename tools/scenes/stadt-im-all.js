@@ -1,4 +1,4 @@
-/* Slaxx3D – generates the example scene examples/Stadt-im-All.s3d (city, driving cars, star sphere, spinning asteroids, 2-minute camera flight).
+/* Slaxx3D – generates the example scene examples/Stadt-im-All.s3d (city with outskirts, driving cars, flying cars, star sphere, spinning asteroids, 2-minute camera flight).
    Run it in the developer console of Slaxx3D started with tools/devserver.js (window.OUT = target path).
    Done by IT-DUMMKOPFEN – GPL-3.0-or-later */
 (async () => {
@@ -49,7 +49,7 @@
   const gLamps = group(L('Laternen', 'Street lights'), city), gCars = group(L('Autos', 'Cars'), city);
   const N = 21, isRoad = (i) => i % 5 === 0;
   const X = (i) => 2 * (i - 10);
-  const ground = ed.create('plane', { name: L('Boden', 'Ground'), params: { w: 64, d: 64 }, mat: { color: '#27331f', rough: 0.95 } });
+  const ground = ed.create('plane', { name: L('Boden', 'Ground'), params: { w: 76, d: 76 }, mat: { color: '#27331f', rough: 0.95 } });
   city.add(ground); ground.position.set(0, -0.02, 0);
 
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
@@ -92,6 +92,23 @@
     if (bi === 1 && bj === 1) put(await model('watertower'), gParks, X(i0 + 1) + 1, 0.1, X(j0 + 1) + 1, 0, 2.2);
     lampSpots.push([X(i0) - 0.8, X(j0) - 0.8]);
   }
+  // outskirts: houses on the outer side of the border roads, behind them a green belt with trees
+  const gOut = group(L('Stadtrand', 'Outskirts'), city);
+  for (let i = -1; i <= N; i++) for (let j = -1; j <= N; j++) {
+    const ring = Math.max(i < 0 ? -i : i > N - 1 ? i - N + 1 : 0, j < 0 ? -j : j > N - 1 ? j - N + 1 : 0);
+    if (ring !== 1) continue;
+    const corner = (i === -1 || i === N) && (j === -1 || j === N);
+    if (corner) { put(await model('grass-trees-tall', 'kcity', '.glb'), gOut, X(i), 0, X(j), 0, 2); continue; }
+    const ry = i === -1 ? 90 : i === N ? -90 : j === -1 ? 0 : 180;
+    put(await model(houses[Math.floor(rnd() * houses.length)]), gOut, X(i), 0, X(j), ry);
+  }
+  for (let i = -2; i <= N + 1; i++) for (let j = -2; j <= N + 1; j++) {
+    const ring = Math.max(i < 0 ? -i : i > N - 1 ? i - N + 1 : 0, j < 0 ? -j : j > N - 1 ? j - N + 1 : 0);
+    if (ring < 2) continue;
+    const r = rnd();
+    put(await model(r < 0.5 ? "grass-trees-tall" : "grass-trees", 'kcity', '.glb'), gOut, X(i), 0, X(j), Math.floor(rnd() * 4) * 90, 2);
+  }
+
   // street lamps (models) at the block corners + some real lights
   for (const [x, z] of lampSpots) put(await model('streetlight'), gLamps, x, 0.1, z, 45);
   const lights = [];
@@ -184,7 +201,7 @@
     if (b > 0.55) { const g = cx.createRadialGradient(x, y, 0, x, y, r * 5); g.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.35)`); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10); }
   }
   const tex = ed.addTexture(L('Sternenhimmel', 'Starry sky'), cv.toDataURL('image/jpeg', 0.9));
-  const sky = ed.create('sphere', { name: L('Sternenkugel', 'Star sphere'), params: { r: 600, seg: 96, rings: 48 }, mat: { color: '#000000', rough: 1, map: tex, emitMap: true, emissive: '#ffffff', glow: 1.15, double: true }, cast: false, recv: false });
+  const sky = ed.create('sphere', { name: L('Sternenkugel', 'Star sphere'), params: { r: 600, seg: 96, rings: 48 }, mat: { color: '#000000', rough: 1, map: tex, emitMap: true, emissive: '#000000', glow: 1.15, double: true }, cast: false, recv: false });
   ed.root.add(sky);
 
   // ---------- moon light, ambient ----------
@@ -202,11 +219,11 @@
 
   // ---------- camera path (world units) ----------
   const T = (s) => s * FPS;
-  const S = new THREE.Vector3(-62, 20, 112), SL = new THREE.Vector3(0, 6, 0);
+  const S = new THREE.Vector3(-62, 26, 126), SL = new THREE.Vector3(0, 6, 0);
   const way = [];            // [frame, pos, look]
   const W = (s, p, l) => way.push([T(s), new THREE.Vector3(...p), new THREE.Vector3(...l)]);
   way.push([0, S.clone(), SL.clone()]);
-  W(5, [-30, 14, 96], [0, 5, 20]);
+  W(5, [-32, 24, 100], [0, 5, 20]);
   // chase car 2 (police, small loop) and car 1 (taxi, big loop)
   // the chase camera rides on the road behind the car (where the car was a moment ago) → never inside a house
   const chase = (k, s0, s1, lag = 0.9, up = 4.2, step = 0.5) => {
@@ -228,8 +245,8 @@
   W(96, [-55, 190, 60], [0, 120, 0]);
   W(101, [-20, 240, 50], [0, 0, 0]);              // above: look down on the city
   W(106, [-45, 175, 95], [-20, 40, 40]);          // dive back through the belt
-  W(111, [-60, 90, 115], [-10, 15, 20]);
-  W(116, [-62, 34, 114], [0, 7, 0]);
+  W(111, [-60, 90, 125], [-10, 15, 20]);
+  W(116, [-62, 38, 127], [0, 7, 0]);
   way.push([END, S.clone(), SL.clone()]);
   way.sort((a, b) => a[0] - b[0]);
   const curve = (idx) => {
@@ -281,6 +298,74 @@
     for (const [f, cp] of camSamples) { const w = lp.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), beltAngle(f)); md = Math.min(md, w.distanceTo(cp)); }
     return md;
   };
+  // ---------- flying cars in space (much faster than the asteroids, never hit rocks, camera or each other) ----------
+  const gFly = group(L('Fliegende Autos', 'Flying cars'));
+  const CS = 4;                                       // sample every 4 frames
+  const camDense = []; for (let f = 0; f <= END; f += CS) camDense.push(camPos(Math.min(f, END - 1)));
+  const flyers = [];
+  const flyModels = ['car_taxi', 'car_police', 'car_sedan', 'car_hatchback', 'car_stationwagon', 'car_taxi', 'car_sedan', 'car_police', 'car_hatchback'];
+  const showTimes = [78, 85, 92, 98, 104];             // these cars cross right in front of the camera
+  for (let tries = 0; flyers.length < 9 && tries < 1500; tries++) {
+    const show = flyers.length < showTimes.length;
+    let c, a, b, tiltX = R(-12, 12) * Math.PI / 180, tiltZ = R(-12, 12) * Math.PI / 180, speed = R(26, 40), dir = rnd() < 0.5 ? 1 : -1, ph = rnd() * Math.PI * 2;
+    if (show) {
+      // circle through a point 30–45 m in front of the camera, crossing the view
+      const tc = T(showTimes[flyers.length] + R(-1.5, 1.5));
+      const cp = camPos(tc), fwd = camLook(tc).sub(cp).normalize();
+      const P = cp.clone().addScaledVector(fwd, R(24, 32)).add(new THREE.Vector3(0, R(-4, 4), 0));
+      const n = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
+      a = b = R(50, 90); tiltX = tiltZ = 0;
+      c = P.clone().addScaledVector(n, a);
+      const per0 = 2 * Math.PI * a / speed;
+      const w0 = Math.atan2(P.z - c.z, P.x - c.x);
+      ph = w0 - dir * 2 * Math.PI * (tc / FPS) / per0;
+    } else {
+      c = new THREE.Vector3(R(-80, 80), R(110, 230), R(-80, 80));
+      a = R(80, 200); b = a * R(0.6, 1);
+    }
+    const per = 2 * Math.PI * Math.sqrt((a * a + b * b) / 2) / speed;
+    const tilt = new THREE.Euler(tiltX, 0, tiltZ);
+    const posAt = (f) => { const w = ph + dir * 2 * Math.PI * (f / FPS) / per; return new THREE.Vector3(Math.cos(w) * a, 0, Math.sin(w) * b).applyEuler(tilt).add(c); };
+    const track = []; for (let f = 0; f <= END; f += CS) track.push(posAt(f));
+    let ok = true;
+    for (let k = 0; k < track.length && ok; k++) {
+      if (track[k].distanceTo(camDense[k]) < 18) ok = false;
+      for (const o of flyers) if (o.track[k].distanceTo(track[k]) < 15) { ok = false; break; }
+    }
+    if (ok) flyers.push({ posAt, track });
+  }
+  for (let n = 0; n < flyers.length; n++) {
+    const fc = flyers[n];
+    const car = await model(flyModels[n]);
+    put(car, gFly, 0, 0, 0, 0, 6);
+    car.name = L('Fliegendes Auto', 'Flying car') + ' ' + (n + 1);
+    // glowing jet engines at the back
+    for (const x of [-0.12, 0.12]) {
+      const jet = ed.create('sphere', { name: L('Düse', 'Jet'), params: { r: 0.075, seg: 16, rings: 10 }, mat: { color: '#000000', emissive: n % 2 ? '#ff7a2e' : '#3fe0ff', glow: 7 }, cast: false });
+      car.add(jet); jet.position.set(x, 0.16, -0.5);
+    }
+    const keys = car.userData.s3d.keys = [];
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    let prev = null;
+    for (let f = 0; f <= END; f += CS) {
+      const p = fc.posAt(f), nx = fc.posAt(f + 2);
+      m.lookAt(nx, p, new THREE.Vector3(0, 1, 0));    // +Z of the car points along the flight
+      q.setFromRotationMatrix(m); e.setFromQuaternion(q, 'XYZ');
+      let r = [e.x, e.y, e.z].map(v => v * 180 / Math.PI);
+      if (prev) r = r.map((v, i) => { while (v - prev[i] > 180) v -= 360; while (v - prev[i] < -180) v += 360; return v; });
+      prev = r;
+      car.position.copy(p); car.rotation.set(...r.map(v => v * Math.PI / 180));
+      setKey(keys, f, captureObject(car), 'linear');
+    }
+  }
+  const carClear = (lp, need) => {
+    for (let k = 0; k < camDense.length; k++) {
+      const w = lp.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), beltAngle(k * CS));
+      for (const fc of flyers) if (fc.track[k].distanceTo(w) < need) return false;
+    }
+    return true;
+  };
+
   const rockMats = ['#6b5e52', '#7a7068', '#5a524b', '#8a7a66', '#4e4842'];
   let made = 0, close = 0;
   for (let tries = 0; made < 70 && tries < 3000; tries++) {
@@ -290,6 +375,7 @@
     const lp = new THREE.Vector3(Math.cos(ang) * rad, R(115, 200), Math.sin(ang) * rad);
     const md = minDist(lp);
     if (md < size * 1.7 + 7) continue;          // not into the camera
+    if (!carClear(lp, size * 1.7 + 9)) continue;  // not into a flying car
     if (md < size * 1.7 + 30) close++;
     const rock = ed.create('rock', {
       name: L('Asteroid', 'Asteroid') + ' ' + (made + 1),
@@ -314,5 +400,5 @@
   const bytes = await encodeProject(proj);
   await platform.writeFile(window.OUT || '/tmp/Stadt-im-All.s3d', bytes);
   let objs = 0; ed.forEachObject(() => objs++);
-  return { objs, made, close, bytes: bytes.length, cars: cars.length };
+  return { objs, made, close, bytes: bytes.length, cars: cars.length, flyers: flyers.length };
 })()

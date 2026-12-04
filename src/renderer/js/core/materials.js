@@ -144,6 +144,8 @@ export function createMaterial() {
   return new THREE.MeshPhysicalMaterial({ color: 0x8fb6ff, roughness: 0.45, metalness: 0 });
 }
 
+const sharedSources = new WeakMap();
+
 export function applyMaterial(mesh, m, assets) {
   let mat = mesh.material;
   if (!mat || !mat.isMeshPhysicalMaterial) { mat = createMaterial(); mesh.material = mat; }
@@ -181,7 +183,11 @@ export function applyMaterial(mesh, m, assets) {
       mat.map = tex;
       loadImage(texId, assets.textures[texId].url).then(img => {
         if (!img || mat.map !== tex) return;
-        tex.image = img; tex.needsUpdate = true;
+        // one shared image source per texture asset: uploaded once to the GPU,
+        // and the path tracer sees one texture instead of hundreds of copies
+        let src = sharedSources.get(img);
+        if (!src) { src = new THREE.Source(img); sharedSources.set(img, src); }
+        tex.source = src; tex.needsUpdate = true;
         mat.needsUpdate = true;
         if (mesh.userData.onTexture) mesh.userData.onTexture();
       });
@@ -198,6 +204,8 @@ export function applyMaterial(mesh, m, assets) {
   // "texture glows": the picture itself lights up (stars, screens, neon signs)
   const wantEm = !!(m.emitMap && mat.map);
   if (wantEm && mat.emissiveMap !== mat.map) { mat.emissiveMap = mat.map; mat.needsUpdate = true; }
+  // the picture gives the colors: a black glow color means "white" here (older versions then simply show nothing instead of a white ball)
+  if (wantEm && (!m.emissive || m.emissive === '#000000')) mat.emissive.set('#ffffff');
   if (!wantEm && mat.emissiveMap) { mat.emissiveMap = null; mat.needsUpdate = true; }
   return mat;
 }

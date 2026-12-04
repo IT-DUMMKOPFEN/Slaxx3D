@@ -67,6 +67,8 @@ export class PathTraceSession {
     this.renderer = renderer;
     this.editor = editor;
     this.pt = new WebGLPathTracer(renderer);
+    // all textures share one size in the path tracer: 2048 keeps fine details (e.g. stars) visible
+    this.pt.textureSize.set(2048, 2048);
     this.pt.renderDelay = 0;
     this.pt.minSamples = 1;
     this.pt.fadeDuration = 0;
