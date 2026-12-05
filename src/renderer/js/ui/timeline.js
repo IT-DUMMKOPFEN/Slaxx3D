@@ -80,7 +80,13 @@ export class Timeline {
     this.autoBtn.classList.toggle('active', a.autokey);
     if (a.autokey) this.autoBtn.style.color = ''; else this.autoBtn.style.color = 'var(--danger)';
     this.durEl.textContent = ((a.end - a.start) / a.fps).toFixed(1) + ' s';
-    this.playBtn.innerHTML = ic(this.playing ? 'pause' : 'play').outerHTML;
+    // only swap the icon when the state really changes: replacing it on every frame swallowed the click
+    // (mouse down and up landed on two different icon elements) → "pause" did not work during playback
+    const want = this.playing ? 'pause' : 'play';
+    if (this._playIcon !== want) {
+      this._playIcon = want;
+      this.playBtn.innerHTML = ic(want).outerHTML;
+    }
   }
 
   /* ---------- rows ---------- */
