@@ -1,4 +1,5 @@
-/* Slaxx3D – generates the example scene examples/Stadt-im-All.s3d (city with outskirts, driving cars, flying cars, star sphere, spinning asteroids, 2-minute camera flight).
+/* Slaxx3D – generates the example scene examples/Stadt-im-All.s3d (6 minutes: city with outskirts, driving and flying cars,
+   star sphere, spinning asteroids, metal 3D greetings text above the asteroids, smooth camera flight back to the start).
    Run it in the developer console of Slaxx3D started with tools/devserver.js (window.OUT = target path).
    Done by IT-DUMMKOPFEN – GPL-3.0-or-later */
 (async () => {
@@ -16,7 +17,7 @@
   // ---------- new empty scene ----------
   ed.remove(ed.root.children.filter(o => o.userData.s3d).slice());
   ed.keysClear && ed.keysClear();
-  const FPS = 25, SEC = 120, END = FPS * SEC;
+  const FPS = 25, SEC = 360, END = FPS * SEC;
   Object.assign(ed.anim, { fps: FPS, start: 0, end: END, frame: 0 });
 
   let seed = 12345;
@@ -145,13 +146,15 @@
     poly.push(poly[0].clone());
     const acc = [0]; for (let k = 1; k < poly.length; k++) acc.push(acc[k - 1] + poly[k].distanceTo(poly[k - 1]));
     const len = acc[acc.length - 1];
-    return (s) => {
+    const fn = (s) => {
       s = ((s % len) + len) % len;
       let k = 1; while (acc[k] < s) k++;
       const u = (s - acc[k - 1]) / (acc[k] - acc[k - 1] || 1);
       const p = poly[k - 1].clone().lerp(poly[k], u), dir = poly[k].clone().sub(poly[k - 1]).normalize();
       return { x: p.x, z: p.y, yaw: Math.atan2(dir.x, dir.y) };
     };
+    fn.acc = acc; fn.len = len; fn.poly = poly;
+    return fn;
   }
   const carDefs = [
     ['car_taxi', [0, 20, 0, 20, 1], 0], ['car_sedan', [0, 20, 0, 20, 1], 80],
@@ -165,11 +168,18 @@
     put(car, gCars, 0, 0.1, 0);
     const path = loopPath(...lp);
     const at = (f) => path(off + SPEED * f / FPS);
+    // keys only where the path bends (straight pieces interpolate exactly) → small file, smooth driving
     const keys = car.userData.s3d.keys = [];
+    const times = new Set([0, END]);
+    for (let lap = -1; ; lap++) {
+      let done = false;
+      for (const a of path.acc) { const f = (a + lap * path.len - off) / SPEED * FPS; if (f > END) { done = true; break; } if (f > 0) times.add(f); }
+      if (done) break;
+    }
     let prevYaw = null;
-    for (let f = 0; f <= END; f += 4) {
-      const p = at(f);
-      let yaw = p.yaw * 180 / Math.PI;
+    for (const f of [...new Set([...times].map(Math.round))].sort((a, b) => a - b)) {
+      const s0 = off + SPEED * f / FPS, p = path(s0), pa = path(s0 - 0.05), pb = path(s0 + 0.05);
+      let yaw = Math.atan2(pb.x - pa.x, pb.z - pa.z) * 180 / Math.PI;
       if (prevYaw !== null) { while (yaw - prevYaw > 180) yaw -= 360; while (yaw - prevYaw < -180) yaw += 360; }
       prevYaw = yaw;
       car.position.set(p.x, 0.1, p.z); car.rotation.set(0, yaw * Math.PI / 180, 0);
@@ -217,6 +227,43 @@
   ed.world.ground.on = false;
   ed.applyWorld();
 
+  // ---------- metal 3D text above the asteroids ----------
+  const LINES = (window.TEXT_LINES || [
+    'ABYSS CONNECTION, ACTIVE, ALGOTECH, ALPHA FLIGHT, AMID, ARISE, ARKANIX,',
+    'ARSENIC, ARTLINE DESIGNS, ARTSTATE, ATLANTIS, BAUKNECHT, BCC, BLAZON,',
+    'BLISS, BONZAI, BOOZE DESIGN, CAMELOT, CASCADE, CENSOR DESIGN, CHORUS,',
+    'CODE7, COSINE, COVERT BITOPS, CREST, DARKLITE, DATADOOR, DEKADENCE, DELYSID,',
+    'DESIRE, DREAMS, ELYSIUM, EXCESS, EXCLUSIVE ON, EXTEND, F4CG, FAIRLIGHT,',
+    "FINNISH GOLD, FIT, FOSSIL, GENESIS*PROJECT, HACK N' TRADE, HITMEN, HOAXERS,",
+    'HOKUTO FORCE, HOUSE DESIGNS, HVSC, INSANE, K2, KRYO, LAXITY, MAYDAY,',
+    'MULTISTYLE LABS, MEGASTYLE, NAH-KOLOR, NEOPLASIA, NOICE, NO NAME, NOSTALGIA,',
+    'OFFENCE, OMG, ONSLAUGHT, OXYRON, PADUA, PERFORMERS, PIXELPUNX, PLUSH,',
+    'POO-BRAIN, PROSONIX, PROXIMA, PVM, QUANTUM, RABENAUGE, RADWAR, RAZOR 1911,',
+    'REACT, RESOURCE, ROLE, SAMAR, SHAPE, SINGULAR, SIESTA, SILICON LIMITED,',
+    'SLACKERS, STEVE, THE SOLARIS AGENCY, STONEHEAD, STYLE, SUCCESS + TRC, SVENONACID,',
+    'TEMPEST, THE PYROS, THE SOLUTION, THE NEW TIMENSION, TPCG, TRIAD, TRSI,',
+    'VIBRANTS, VISION, VULTURE DESIGN, WOW, WRATH DESIGNS'
+  ]);
+  const TXT_SIZE = 5, LINE_GAP = 9.5, TXT_Z = -40, TXT_TOP = 250 + (LINES.length - 1) * LINE_GAP;
+  const gText = group(L('Grüße (3D-Text)', 'Greetings (3D text)'));
+  const lineW = [];
+  const metal = { color: '#d9dee8', metal: 1, rough: 0.3, clearcoat: 0.6 };
+  for (let k = 0; k < LINES.length; k++) {
+    const tx = ed.create('text', { name: L('Zeile', 'Line') + ' ' + (k + 1), params: { text: LINES[k], font: '', size: TXT_SIZE, depth: 1.4, bevel: 0.22, bold: true }, mat: Object.assign({}, metal), cast: false });
+    gText.add(tx);
+    tx.position.set(0, TXT_TOP - k * LINE_GAP, TXT_Z);
+    tx.geometry.computeBoundingBox();
+    lineW.push(tx.geometry.boundingBox.max.x - tx.geometry.boundingBox.min.x);
+  }
+  const maxW = Math.max(...lineW);
+  const textBox = new THREE.Box3(new THREE.Vector3(-maxW / 2, TXT_TOP - (LINES.length - 1) * LINE_GAP - TXT_SIZE, TXT_Z - 3), new THREE.Vector3(maxW / 2, TXT_TOP + TXT_SIZE, TXT_Z + 3));
+  // a little light on the text: warm and cool spots from the front, one from behind
+  const tc0 = textBox.getCenter(new THREE.Vector3());
+  for (const [pos, col, int] of [[[-maxW * 0.35, tc0.y - 40, TXT_Z + 90], '#ffd9a8', 9e5], [[maxW * 0.35, tc0.y + 30, TXT_Z + 90], '#a8c8ff', 9e5], [[0, tc0.y + 60, TXT_Z - 110], '#ffffff', 6e5]]) {
+    const sp = ed.create('spot', { name: L('Textstrahler', 'Text spotlight'), light: { color: col, intensity: int, range: 0, angle: 48, penumbra: 0.6, shadow: false, soft: 1 } });
+    ed.root.add(sp); sp.position.set(...pos); sp.lookAt(tc0); sp.updateMatrixWorld(true);
+  }
+
   // ---------- camera path (world units) ----------
   const T = (s) => s * FPS;
   const S = new THREE.Vector3(-62, 26, 126), SL = new THREE.Vector3(0, 6, 0);
@@ -224,53 +271,127 @@
   const W = (s, p, l) => way.push([T(s), new THREE.Vector3(...p), new THREE.Vector3(...l)]);
   way.push([0, S.clone(), SL.clone()]);
   W(5, [-32, 24, 100], [0, 5, 20]);
-  // chase car 2 (police, small loop) and car 1 (taxi, big loop)
   // the chase camera rides on the road behind the car (where the car was a moment ago) → never inside a house
   const chase = (k, s0, s1, lag = 0.9, up = 4.2, step = 0.5) => {
     const at = (s) => carWorld(k, T(s)).p;
     way.push([T(s0 - 3.5), at(s0 - 3.5 - lag).add(new THREE.Vector3(0, 30, 0)), at(s0 - 2)]);
-    for (let s = s0; s <= s1 + 1e-6; s += step) {
-      way.push([T(s), at(s - lag).add(new THREE.Vector3(0, up, 0)), at(s + 0.7).add(new THREE.Vector3(0, 1.2, 0))]);
-    }
-    way.push([T(s1 + 3.5), at(s1 + 3.5 - lag).add(new THREE.Vector3(0, 32, 0)), at(s1 + 5)]);
+    for (let s = s0; s <= s1 + 1e-6; s += step) way.push([T(s), at(s - lag).add(new THREE.Vector3(0, up, 0)), at(s + 0.7).add(new THREE.Vector3(0, 1.2, 0))]);
+    way.push([T(s1 + 3.5), at(s1 + 3.5 - lag).add(new THREE.Vector3(0, 22, 0)), at(s1 + 7).add(new THREE.Vector3(0, 8, 0))]);
   };
-  chase(0, 13, 33);
-  W(40, [10, 45, -30], [30, 4, -10]);
-  chase(3, 47, 64);
-  W(68, [70, 45, 10], [20, 20, 0]);
-  W(74, [60, 90, -30], [30, 160, -60]);
-  W(80, [40, 135, -60], [0, 160, -20]);
-  W(86, [10, 152, -40], [-40, 158, 30]);          // through the asteroids
-  W(91, [-40, 160, 10], [-60, 165, 60]);
-  W(96, [-55, 190, 60], [0, 120, 0]);
-  W(101, [-20, 240, 50], [0, 0, 0]);              // above: look down on the city
-  W(106, [-45, 175, 95], [-20, 40, 40]);          // dive back through the belt
-  W(111, [-60, 90, 125], [-10, 15, 20]);
-  W(116, [-62, 38, 127], [0, 7, 0]);
+  chase(0, 12, 28);
+  W(32, [10, 45, -30], [30, 4, -10]);
+  chase(3, 37, 49);
+  W(54, [70, 50, 20], [30, 60, -10]);
+  W(58, [75, 105, -10], [20, 160, -40]);
+  W(62, [45, 150, -15], [-10, 185, 10]);           // up through the asteroids
+  W(66, [5, 205, 20], [-40, 245, 10]);
+  // read the text: every line from the front, then around behind the text to the next line
+  const READ = 10.5, ORBIT = 8.2, DIST = 30;
+  let t = 71;
+  const a = maxW / 2 + 30, b = 55;
+  const lineY = (k) => TXT_TOP - k * LINE_GAP;
+  const leftOf = (k) => -lineW[k] / 2 - 10, rightOf = (k) => lineW[k] / 2 + 10;
+  W(t - 3, [leftOf(0) - 25, lineY(0) - 6, TXT_Z + DIST + 18], [leftOf(0) + 20, lineY(0), TXT_Z]);
+  for (let k = 0; k < LINES.length; k++) {
+    const y = lineY(k);
+    for (let i = 0; i <= 7; i++) {             // read from left to right
+      const u = i / 7, x = leftOf(k) + (rightOf(k) - leftOf(k)) * u;
+      W(t + READ * u, [x, y + 0.6, TXT_Z + DIST], [x + 7, y, TXT_Z]);
+    }
+    t += READ;
+    if (k === LINES.length - 1) break;
+    // around the text: right side → behind (farther away) → left side → start of the next line
+    const y2 = lineY(k + 1);
+    const ang = [70, 110, 150, 180, 210, 250, 290];
+    ang.forEach((d, i) => {
+      const u = (i + 1) / (ang.length + 1), r = d * Math.PI / 180;
+      const yy = y + (y2 - y) * u + Math.sin(u * Math.PI) * 12;
+      W(t + ORBIT * u, [a * Math.sin(r), yy, TXT_Z + b * Math.cos(r)], [0, yy - 4, TXT_Z]);
+    });
+    t += ORBIT;
+  }
+  const tEndText = t;                                  // ≈ 322 s
+  // back down through the asteroids, curving around some of them, home to the start
+  const fly = [[tEndText + 7.5, new THREE.Vector3(150, 200, 70), 9], [tEndText + 16.5, new THREE.Vector3(60, 165, 110), 7], [tEndText + 25.5, new THREE.Vector3(-25, 135, 125), 11]];
+  W(tEndText + 3, [rightOf(LINES.length - 1) + 50, lineY(LINES.length - 1) - 15, TXT_Z + 60], [150, 205, 70]);
+  const flyby = [];
+  for (const [tc, Q, size] of fly) {
+    const r = size + 15, dirIn = new THREE.Vector3(-1, -0.3, 0.6).normalize();
+    for (let i = 0; i <= 6; i++) {             // half a circle around the rock, always looking at it
+      const ph = (i / 6 - 0.5) * Math.PI;
+      const side = new THREE.Vector3().crossVectors(dirIn, new THREE.Vector3(0, 1, 0)).normalize();
+      const p = Q.clone().addScaledVector(side, Math.cos(ph) * r).addScaledVector(dirIn, Math.sin(ph) * r).add(new THREE.Vector3(0, 4, 0));
+      W(tc - 2.5 + 5 * i / 6, p.toArray(), Q.toArray());
+    }
+    flyby.push({ tc, Q, size });
+  }
+  W(SEC - 4.5, [-55, 85, 128], [-15, 20, 30]);
+  W(SEC - 2, [-61, 36, 127], [-1, 7, 1]);
   way.push([END, S.clone(), SL.clone()]);
-  way.sort((a, b) => a[0] - b[0]);
+  way.sort((p, q) => p[0] - q[0]);
+
+  // Catmull-Rom with real key times (no speed jumps between unevenly spaced waypoints) …
   const curve = (idx) => {
     const P = way.map(w => w[idx]), F = way.map(w => w[0]);
+    const n = P.length;
     return (f) => {
-      let k = 0; while (k < F.length - 2 && F[k + 1] <= f) k++;
-      const u = (f - F[k]) / (F[k + 1] - F[k] || 1);
-      const p0 = P[Math.max(0, k - 1)], p1 = P[k], p2 = P[k + 1], p3 = P[Math.min(P.length - 1, k + 2)];
-      // time-aware Catmull-Rom (uniform within the segment)
-      const u2 = u * u, u3 = u2 * u;
-      return new THREE.Vector3(
-        0.5 * (2 * p1.x + (-p0.x + p2.x) * u + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * u2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * u3),
-        0.5 * (2 * p1.y + (-p0.y + p2.y) * u + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * u2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * u3),
-        0.5 * (2 * p1.z + (-p0.z + p2.z) * u + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * u2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * u3));
+      let k = 0; while (k < n - 2 && F[k + 1] <= f) k++;
+      const t0 = F[Math.max(0, k - 1)], t1 = F[k], t2 = F[k + 1], t3 = F[Math.min(n - 1, k + 2)];
+      const p0 = P[Math.max(0, k - 1)], p1 = P[k], p2 = P[k + 1], p3 = P[Math.min(n - 1, k + 2)];
+      const m1 = k === 0 ? p2.clone().sub(p1).divideScalar(t2 - t1) : p2.clone().sub(p0).divideScalar(t2 - t0);
+      const m2 = k + 2 >= n ? p2.clone().sub(p1).divideScalar(t2 - t1) : p3.clone().sub(p1).divideScalar(t3 - t1);
+      const h = t2 - t1 || 1, u = (f - t1) / h, u2 = u * u, u3 = u2 * u;
+      return p1.clone().multiplyScalar(2 * u3 - 3 * u2 + 1).addScaledVector(m1, (u3 - 2 * u2 + u) * h)
+        .addScaledVector(p2, -2 * u3 + 3 * u2).addScaledVector(m2, (u3 - u2) * h);
     };
   };
-  const camPos = curve(1), camLook = curve(2);
+  // … then a soft blur over time (σ ≈ 0.6 s) against any remaining jolts; start and end stay exact
+  const rawPos = curve(1), rawLook = curve(2);
+  const smooth = (fn, sigma) => {
+    const N = END + 1, arr = new Array(N);
+    for (let f = 0; f < N; f++) arr[f] = fn(f);
+    const R = Math.ceil(sigma * 3), w = []; for (let i = -R; i <= R; i++) w.push(Math.exp(-i * i / (2 * sigma * sigma)));
+    const out = new Array(N);
+    for (let f = 0; f < N; f++) {
+      const v = new THREE.Vector3(); let ws = 0;
+      for (let i = -R; i <= R; i++) { const g = Math.min(N - 1, Math.max(0, f + i)); v.addScaledVector(arr[g], w[i + R]); ws += w[i + R]; }
+      v.divideScalar(ws);
+      const edge = Math.min(f, N - 1 - f);
+      out[f] = edge < R ? arr[f].clone().lerp(v, edge / R) : v;
+    }
+    return (f) => out[Math.max(0, Math.min(N - 1, Math.round(f)))].clone();
+  };
+  const camPos = smooth(rawPos, 15);
+  // smooth the viewing DIRECTION (not the look point): no sudden turns, even when the target switches
+  const dirSm = smooth((f) => rawLook(f).sub(rawPos(f)).normalize(), 22);
+  // never look straight up/down (that makes the picture spin) and limit how fast the camera turns
+  const dirs = new Array(END + 1);
+  {
+    let yaw = null, pitch = 0;
+    const MAXP = 70 * Math.PI / 180, MAXTURN = 95 * Math.PI / 180 / FPS;
+    for (let f = 0; f <= END; f++) {
+      const d = dirSm(f).normalize();
+      const hz = Math.hypot(d.x, d.z);
+      let ty = hz > 0.2 || yaw === null ? Math.atan2(d.x, d.z) : yaw;
+      let tp = Math.max(-MAXP, Math.min(MAXP, Math.asin(Math.max(-1, Math.min(1, d.y)))));
+      if (yaw === null) { yaw = ty; pitch = tp; }
+      else {
+        let dy = ty - yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+        yaw += Math.max(-MAXTURN, Math.min(MAXTURN, dy));
+        pitch += Math.max(-MAXTURN, Math.min(MAXTURN, tp - pitch));
+      }
+      dirs[f] = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    }
+  }
+  const dirs2 = smooth((f) => dirs[Math.max(0, Math.min(END, Math.round(f)))].clone(), 10);   // round off the turn limits
+  const camLook = (f) => camPos(f).add(dirs2(f).normalize().multiplyScalar(30));
   const cam = ed.create('camera', { name: L('Flugkamera', 'Flight camera'), cam: { fov: 55, near: 0.1, far: 3000, dof: 0, focus: 20 } });
   ed.root.add(cam);
   {
     const keys = cam.userData.s3d.keys = [];
     let prev = null;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    for (let f = 0; f <= END; f += 2) {
+    for (let f = 0; f <= END; f += 3) {
       const p = f === END ? S.clone() : camPos(f), l = f === END ? SL.clone() : camLook(f);
       m.lookAt(p, l, new THREE.Vector3(0, 1, 0)); q.setFromRotationMatrix(m); e.setFromQuaternion(q, 'XYZ');
       let r = [e.x, e.y, e.z].map(v => v * 180 / Math.PI);
@@ -279,7 +400,6 @@
       cam.position.copy(p); cam.rotation.set(...r.map(v => v * Math.PI / 180));
       setKey(keys, f, captureObject(cam), 'linear');
     }
-    // the very last key must be identical to the first
     const k0 = keys[0].p, kN = keys[keys.length - 1].p;
     kN.pos = k0.pos.slice(); kN.rot = kN.rot.map((v, i) => k0.rot[i] + Math.round((v - k0.rot[i]) / 360) * 360);   // same pose as the start
   }
@@ -289,9 +409,9 @@
   const belt = group(L('Asteroidengürtel', 'Asteroid belt'));
   belt.userData.s3d.keys = [];
   belt.rotation.set(0, 0, 0); setKey(belt.userData.s3d.keys, 0, captureObject(belt), 'linear');
-  belt.rotation.set(0, 35 * Math.PI / 180, 0); setKey(belt.userData.s3d.keys, END, captureObject(belt), 'linear');
+  belt.rotation.set(0, 60 * Math.PI / 180, 0); setKey(belt.userData.s3d.keys, END, captureObject(belt), 'linear');
   belt.rotation.set(0, 0, 0);
-  const beltAngle = (f) => 35 * Math.PI / 180 * f / END;
+  const beltAngle = (f) => 60 * Math.PI / 180 * f / END;
   const camSamples = []; for (let f = 0; f <= END; f += 10) camSamples.push([f, camPos(Math.min(f, END - 1))]);
   const minDist = (lp) => {
     let md = Infinity;
@@ -304,7 +424,9 @@
   const camDense = []; for (let f = 0; f <= END; f += CS) camDense.push(camPos(Math.min(f, END - 1)));
   const flyers = [];
   const flyModels = ['car_taxi', 'car_police', 'car_sedan', 'car_hatchback', 'car_stationwagon', 'car_taxi', 'car_sedan', 'car_police', 'car_hatchback'];
-  const showTimes = [78, 85, 92, 98, 104];             // these cars cross right in front of the camera
+  const Yax = new THREE.Vector3(0, 1, 0);
+  const fixedRocks = flyby.map(fb => ({ size: fb.size, lp: fb.Q.clone().applyAxisAngle(Yax, -beltAngle(T(fb.tc))) }));
+  const showTimes = [57, 61, 65, tEndText + 12, tEndText + 21];             // these cars cross right in front of the camera
   for (let tries = 0; flyers.length < 9 && tries < 1500; tries++) {
     const show = flyers.length < showTimes.length;
     let c, a, b, tiltX = R(-12, 12) * Math.PI / 180, tiltZ = R(-12, 12) * Math.PI / 180, speed = R(26, 40), dir = rnd() < 0.5 ? 1 : -1, ph = rnd() * Math.PI * 2;
@@ -320,8 +442,8 @@
       const w0 = Math.atan2(P.z - c.z, P.x - c.x);
       ph = w0 - dir * 2 * Math.PI * (tc / FPS) / per0;
     } else {
-      c = new THREE.Vector3(R(-80, 80), R(110, 230), R(-80, 80));
-      a = R(80, 200); b = a * R(0.6, 1);
+      c = new THREE.Vector3(R(-80, 80), R(110, 180), R(-80, 80));
+      a = R(80, 200); b = a * R(0.6, 1); tiltX *= 0.6; tiltZ *= 0.6;
     }
     const per = 2 * Math.PI * Math.sqrt((a * a + b * b) / 2) / speed;
     const tilt = new THREE.Euler(tiltX, 0, tiltZ);
@@ -330,6 +452,8 @@
     let ok = true;
     for (let k = 0; k < track.length && ok; k++) {
       if (track[k].distanceTo(camDense[k]) < 18) ok = false;
+      if (textBox.distanceToPoint(track[k]) < 18) ok = false;
+      for (const fr of fixedRocks) if (fr.lp.clone().applyAxisAngle(Yax, beltAngle(k * CS)).distanceTo(track[k]) < fr.size * 1.7 + 10) ok = false;
       for (const o of flyers) if (o.track[k].distanceTo(track[k]) < 15) { ok = false; break; }
     }
     if (ok) flyers.push({ posAt, track });
@@ -347,7 +471,7 @@
     const keys = car.userData.s3d.keys = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     let prev = null;
-    for (let f = 0; f <= END; f += CS) {
+    for (let f = 0; f <= END; f += 10) {
       const p = fc.posAt(f), nx = fc.posAt(f + 2);
       m.lookAt(nx, p, new THREE.Vector3(0, 1, 0));    // +Z of the car points along the flight
       q.setFromRotationMatrix(m); e.setFromQuaternion(q, 'XYZ');
@@ -368,14 +492,15 @@
 
   const rockMats = ['#6b5e52', '#7a7068', '#5a524b', '#8a7a66', '#4e4842'];
   let made = 0, close = 0;
-  for (let tries = 0; made < 70 && tries < 3000; tries++) {
-    const big = made < 6;
-    const size = big ? R(10, 18) : R(1.5, 7);
+  for (let tries = 0; made < 75 && tries < 4000; tries++) {
+    const fx = made < fixedRocks.length ? fixedRocks[made] : null;   // the rocks the camera circles around
+    const big = !fx && made < fixedRocks.length + 6;
+    const size = fx ? fx.size : big ? R(10, 18) : R(1.5, 7);
     const ang = rnd() * Math.PI * 2, rad = big ? R(120, 220) : R(15, 170);
-    const lp = new THREE.Vector3(Math.cos(ang) * rad, R(115, 200), Math.sin(ang) * rad);
+    const lp = fx ? fx.lp.clone() : new THREE.Vector3(Math.cos(ang) * rad, R(115, 200), Math.sin(ang) * rad);
     const md = minDist(lp);
-    if (md < size * 1.7 + 7) continue;          // not into the camera
-    if (!carClear(lp, size * 1.7 + 9)) continue;  // not into a flying car
+    if (!fx && md < size * 1.7 + 7) continue;          // not into the camera
+    if (!fx && !carClear(lp, size * 1.7 + 9)) continue;  // not into a flying car
     if (md < size * 1.7 + 30) close++;
     const rock = ed.create('rock', {
       name: L('Asteroid', 'Asteroid') + ' ' + (made + 1),
@@ -400,5 +525,5 @@
   const bytes = await encodeProject(proj);
   await platform.writeFile(window.OUT || '/tmp/Stadt-im-All.s3d', bytes);
   let objs = 0; ed.forEachObject(() => objs++);
-  return { objs, made, close, bytes: bytes.length, cars: cars.length, flyers: flyers.length };
+  return { objs, made, close, bytes: bytes.length, cars: cars.length, flyers: flyers.length, tEndText, maxW: Math.round(maxW), keys: (() => { let n = 0; ed.forEachObject(o => n += o.userData.s3d.keys.length); return n; })() };
 })()
