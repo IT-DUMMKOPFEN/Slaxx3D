@@ -1,5 +1,5 @@
 /* Slaxx3D – generates the example scene examples/Stadt-im-All.s3d (6 minutes: city with outskirts, driving and flying cars,
-   star sphere, spinning asteroids, metal 3D greetings text above the asteroids, smooth camera flight back to the start).
+   star sphere, spinning asteroids, metal 3D greetings text with disco lights, smooth camera flight that never touches an object).
    Run it in the developer console of Slaxx3D started with tools/devserver.js (window.OUT = target path).
    Done by IT-DUMMKOPFEN – GPL-3.0-or-later */
 (async () => {
@@ -259,10 +259,29 @@
   const textBox = new THREE.Box3(new THREE.Vector3(-maxW / 2, TXT_TOP - (LINES.length - 1) * LINE_GAP - TXT_SIZE, TXT_Z - 3), new THREE.Vector3(maxW / 2, TXT_TOP + TXT_SIZE, TXT_Z + 3));
   // a little light on the text: warm and cool spots from the front, one from behind
   const tc0 = textBox.getCenter(new THREE.Vector3());
-  for (const [pos, col, int] of [[[-maxW * 0.35, tc0.y - 40, TXT_Z + 90], '#ffd9a8', 9e5], [[maxW * 0.35, tc0.y + 30, TXT_Z + 90], '#a8c8ff', 9e5], [[0, tc0.y + 60, TXT_Z - 110], '#ffffff', 6e5]]) {
-    const sp = ed.create('spot', { name: L('Textstrahler', 'Text spotlight'), light: { color: col, intensity: int, range: 0, angle: 48, penumbra: 0.6, shadow: false, soft: 1 } });
+  for (const [pos, col, int] of [[[-maxW * 0.35, tc0.y - 40, TXT_Z + 90], '#ffe6c8', 4e5], [[maxW * 0.35, tc0.y + 30, TXT_Z + 90], '#c8dcff', 4e5]]) {
+    const sp = ed.create('spot', { name: L('Textstrahler', 'Text spotlight'), light: { color: col, intensity: int, range: 260, angle: 48, penumbra: 0.6, shadow: false, soft: 1 } });
     ed.root.add(sp); sp.position.set(...pos); sp.lookAt(tc0); sp.updateMatrixWorld(true);
   }
+  // disco: two rings of colored spotlights circle in front of the text, their light spots wander over the letters
+  const disco = (name, colors, r, rho, turns, z) => {
+    const g = group(name);
+    g.position.set(0, tc0.y, TXT_Z + z);
+    g.updateMatrixWorld(true);
+    colors.forEach((col, i) => {
+      const th = i / colors.length * Math.PI * 2, th2 = th + 0.9;
+      const sp = ed.create('spot', { name: L('Discolicht', 'Disco light') + ' ' + (i + 1), light: { color: col, intensity: 4.5e6, range: 230, angle: 10, penumbra: 0.3, shadow: false, soft: 1 } });
+      g.add(sp); sp.position.set(Math.cos(th) * r, Math.sin(th) * r, 0);
+      sp.updateMatrixWorld(true);
+      sp.lookAt(g.localToWorld(new THREE.Vector3(Math.cos(th2) * rho, Math.sin(th2) * rho * 0.45, -z)));
+    });
+    g.userData.s3d.keys = [];
+    setKey(g.userData.s3d.keys, 0, captureObject(g), 'linear');
+    g.rotation.set(0, 0, turns * 2 * Math.PI); setKey(g.userData.s3d.keys, END, captureObject(g), 'linear');
+    g.rotation.set(0, 0, 0);
+  };
+  disco(L('Discolichter A', 'Disco lights A'), ['#ff2a6d', '#21ff7a', '#2a7bff', '#ffd02a'], 55, 95, SEC / 9, 60);
+  disco(L('Discolichter B', 'Disco lights B'), ['#c62aff', '#2affea', '#ff7a1a', '#ffffff'], 35, 45, -SEC / 7, 52);
 
   // ---------- camera path (world units) ----------
   const T = (s) => s * FPS;
@@ -270,63 +289,87 @@
   const way = [];            // [frame, pos, look]
   const W = (s, p, l) => way.push([T(s), new THREE.Vector3(...p), new THREE.Vector3(...l)]);
   way.push([0, S.clone(), SL.clone()]);
-  W(5, [-32, 24, 100], [0, 5, 20]);
+  W(5, [-40, 38, 96], [0, 5, 20]);
   // the chase camera rides on the road behind the car (where the car was a moment ago) → never inside a house
-  const chase = (k, s0, s1, lag = 0.9, up = 4.2, step = 0.5) => {
+  const chaseSpans = [];
+  const chase = (k, s0, s1, lag = 0.9, up = 5.5, step = 0.5) => {
+    chaseSpans.push([T(s0 - 4), T(s1 + 4)]);
     const at = (s) => carWorld(k, T(s)).p;
-    way.push([T(s0 - 3.5), at(s0 - 3.5 - lag).add(new THREE.Vector3(0, 30, 0)), at(s0 - 2)]);
-    for (let s = s0; s <= s1 + 1e-6; s += step) way.push([T(s), at(s - lag).add(new THREE.Vector3(0, up, 0)), at(s + 0.7).add(new THREE.Vector3(0, 1.2, 0))]);
-    way.push([T(s1 + 3.5), at(s1 + 3.5 - lag).add(new THREE.Vector3(0, 22, 0)), at(s1 + 7).add(new THREE.Vector3(0, 8, 0))]);
+    // the camera rides above the middle of the road (not above the lane): more room to the houses
+    const mid = (s) => { const c = carWorld(k, T(s)); return c.p.clone().add(new THREE.Vector3(Math.cos(c.yaw), 0, -Math.sin(c.yaw)).multiplyScalar(LANE * 4)); };
+    // come down and climb up again ABOVE THE ROAD (over the houses only when high enough)
+    const HI = 42, sm = (x) => x * x * (3 - 2 * x);
+    for (let s = s0 - 4; s <= s1 + 4 + 1e-6; s += step) {
+      const u = s < s0 ? sm((s0 - s) / 4) : s > s1 ? sm((s - s1) / 4) : 0;
+      const hgt = up + (HI - up) * u;
+      way.push([T(s), mid(s - lag).add(new THREE.Vector3(0, hgt, 0)), at(s + 0.7 + u * 3).add(new THREE.Vector3(0, 1.2 + u * 4, 0))]);
+    }
   };
-  chase(0, 12, 28);
-  W(32, [10, 45, -30], [30, 4, -10]);
-  chase(3, 37, 49);
-  W(54, [70, 50, 20], [30, 60, -10]);
-  W(58, [75, 105, -10], [20, 160, -40]);
-  W(62, [45, 150, -15], [-10, 185, 10]);           // up through the asteroids
-  W(66, [5, 205, 20], [-40, 245, 10]);
-  // read the text: every line from the front, then around behind the text to the next line
-  const READ = 10.5, ORBIT = 8.2, DIST = 30;
-  let t = 71;
-  const a = maxW / 2 + 30, b = 55;
+
+  // city: four car chases with flights over the roofs in between (always ≥ 35 m above the houses)
+  chase(0, 15, 36);
+  W(44, [10, 50, -30], [30, 4, -10]);
+  chase(3, 52, 72);
+  W(80, [-10, 52, 25], [-30, 4, 0]);
+  chase(6, 88, 106);
+  W(114, [-45, 54, -55], [-20, 4, -40]);
+  chase(2, 122, 132);
+  // up into the asteroids, around four of them, between the others
+  W(141, [55, 85, 35], [75, 140, 20]);
+  const flyby = [];
+  const around = (tc, Q, size, dirIn) => {
+    const r = size + 16, d = dirIn.clone().normalize(), side = new THREE.Vector3().crossVectors(d, new THREE.Vector3(0, 1, 0)).normalize();
+    for (let i = 0; i <= 8; i++) {             // half a circle around the rock, always looking at it
+      const ph = (i / 8 - 0.5) * Math.PI;
+      const p = Q.clone().addScaledVector(side, Math.cos(ph) * r).addScaledVector(d, Math.sin(ph) * r).add(new THREE.Vector3(0, 3, 0));
+      W(tc - 3 + 6 * i / 8, p.toArray(), Q.toArray());
+    }
+    flyby.push({ tc, Q, size });
+  };
+  around(150, new THREE.Vector3(80, 145, 20), 9, new THREE.Vector3(0, 0.2, -1));
+  around(162, new THREE.Vector3(30, 165, -70), 12, new THREE.Vector3(-1, 0.1, -0.2));
+  around(174, new THREE.Vector3(-70, 150, -25), 8, new THREE.Vector3(-0.2, 0.2, 1));
+  around(186, new THREE.Vector3(-45, 185, 60), 10, new THREE.Vector3(0.8, 0.3, 0.5));
+  // the text: three lines at a time, well readable, then around the text to the next three lines
+  const READ = 9, ORBIT = 10, DIST = 34, PER = 3;
   const lineY = (k) => TXT_TOP - k * LINE_GAP;
-  const leftOf = (k) => -lineW[k] / 2 - 10, rightOf = (k) => lineW[k] / 2 + 10;
-  W(t - 3, [leftOf(0) - 25, lineY(0) - 6, TXT_Z + DIST + 18], [leftOf(0) + 20, lineY(0), TXT_Z]);
-  for (let k = 0; k < LINES.length; k++) {
-    const y = lineY(k);
-    for (let i = 0; i <= 7; i++) {             // read from left to right
-      const u = i / 7, x = leftOf(k) + (rightOf(k) - leftOf(k)) * u;
-      W(t + READ * u, [x, y + 0.6, TXT_Z + DIST], [x + 7, y, TXT_Z]);
+  const groups = []; for (let k = 0; k < LINES.length; k += PER) groups.push([k, Math.min(LINES.length, k + PER) - 1]);
+  const gY = (g) => (lineY(groups[g][0]) + lineY(groups[g][1])) / 2;
+  const gW = (g) => Math.max(...lineW.slice(groups[g][0], groups[g][1] + 1));
+  const leftOf = (g) => -gW(g) / 2 + 25, rightOf = (g) => gW(g) / 2 - 25;
+  let t = 200;
+  W(t - 4, [leftOf(0) - 40, gY(0) - 15, TXT_Z + DIST + 40], [leftOf(0) + 10, gY(0), TXT_Z]);
+  const a = maxW / 2 + 25, b = 60;
+  for (let g = 0; g < groups.length; g++) {
+    const y = gY(g);
+    for (let i = 0; i <= 6; i++) {             // left → right along the three lines
+      const u = i / 6, x = leftOf(g) + (rightOf(g) - leftOf(g)) * u;
+      W(t + READ * u, [x, y, TXT_Z + DIST], [x + 8, y, TXT_Z]);
     }
     t += READ;
-    if (k === LINES.length - 1) break;
-    // around the text: right side → behind (farther away) → left side → start of the next line
-    const y2 = lineY(k + 1);
-    const ang = [70, 110, 150, 180, 210, 250, 290];
-    ang.forEach((d, i) => {
-      const u = (i + 1) / (ang.length + 1), r = d * Math.PI / 180;
-      const yy = y + (y2 - y) * u + Math.sin(u * Math.PI) * 12;
+    if (g === groups.length - 1) break;
+    const y2 = gY(g + 1);
+    [60, 100, 140, 180, 220, 260, 300].forEach((d, i, arr) => {
+      const u = (i + 1) / (arr.length + 1), r = d * Math.PI / 180;
+      const yy = y + (y2 - y) * u + Math.sin(u * Math.PI) * 14;
       W(t + ORBIT * u, [a * Math.sin(r), yy, TXT_Z + b * Math.cos(r)], [0, yy - 4, TXT_Z]);
     });
     t += ORBIT;
   }
-  const tEndText = t;                                  // ≈ 322 s
-  // back down through the asteroids, curving around some of them, home to the start
-  const fly = [[tEndText + 7.5, new THREE.Vector3(150, 200, 70), 9], [tEndText + 16.5, new THREE.Vector3(60, 165, 110), 7], [tEndText + 25.5, new THREE.Vector3(-25, 135, 125), 11]];
-  W(tEndText + 3, [rightOf(LINES.length - 1) + 50, lineY(LINES.length - 1) - 15, TXT_Z + 60], [150, 205, 70]);
-  const flyby = [];
-  for (const [tc, Q, size] of fly) {
-    const r = size + 15, dirIn = new THREE.Vector3(-1, -0.3, 0.6).normalize();
-    for (let i = 0; i <= 6; i++) {             // half a circle around the rock, always looking at it
-      const ph = (i / 6 - 0.5) * Math.PI;
-      const side = new THREE.Vector3().crossVectors(dirIn, new THREE.Vector3(0, 1, 0)).normalize();
-      const p = Q.clone().addScaledVector(side, Math.cos(ph) * r).addScaledVector(dirIn, Math.sin(ph) * r).add(new THREE.Vector3(0, 4, 0));
-      W(tc - 2.5 + 5 * i / 6, p.toArray(), Q.toArray());
-    }
-    flyby.push({ tc, Q, size });
-  }
-  W(SEC - 4.5, [-55, 85, 128], [-15, 20, 30]);
-  W(SEC - 2, [-61, 36, 127], [-1, 7, 1]);
+  const tEndText = t;                                  // ≈ 267 s
+  // back down: through the asteroids around four more of them, then a last low flight over the city home to the start
+  W(tEndText + 4, [rightOf(groups.length - 1) + 70, gY(groups.length - 1) - 30, TXT_Z + 70], [140, 195, 40]);
+  around(tEndText + 9, new THREE.Vector3(140, 195, 40), 9, new THREE.Vector3(-0.5, -0.3, 1));
+  around(tEndText + 18, new THREE.Vector3(95, 165, 120), 7, new THREE.Vector3(-1, -0.2, 0.1));
+  around(tEndText + 27, new THREE.Vector3(-10, 150, 140), 11, new THREE.Vector3(-1, -0.1, -0.6));
+  around(tEndText + 36, new THREE.Vector3(-110, 135, 60), 8, new THREE.Vector3(0.3, -0.3, -1));
+  W(tEndText + 42, [-95, 85, -15], [-40, 30, -40]);
+  W(tEndText + 47, [-60, 46, -70], [0, 20, -40]);
+  W(tEndText + 52, [-5, 42, -78], [30, 12, -20]);
+  W(tEndText + 57, [50, 44, -30], [20, 10, 40]);
+  W(tEndText + 62, [30, 46, 40], [-30, 10, 70]);
+  W(tEndText + 67, [-25, 42, 95], [-50, 15, 110]);
+  W(SEC - 3.5, [-61, 34, 128], [-6, 9, 8]);
   way.push([END, S.clone(), SL.clone()]);
   way.sort((p, q) => p[0] - q[0]);
 
@@ -347,21 +390,28 @@
   };
   // … then a soft blur over time (σ ≈ 0.6 s) against any remaining jolts; start and end stay exact
   const rawPos = curve(1), rawLook = curve(2);
-  const smooth = (fn, sigma) => {
+  // while chasing a car between the houses only a very light blur (it would cut the corners)
+  const inChase = (f) => chaseSpans.some(([a, b]) => f >= a && f <= b);
+  const smooth = (fn, sigma, chaseSigma = sigma) => {
     const N = END + 1, arr = new Array(N);
     for (let f = 0; f < N; f++) arr[f] = fn(f);
-    const R = Math.ceil(sigma * 3), w = []; for (let i = -R; i <= R; i++) w.push(Math.exp(-i * i / (2 * sigma * sigma)));
+    const sig = new Float32Array(N);
+    for (let f = 0; f < N; f++) sig[f] = inChase(f) ? chaseSigma : sigma;
+    // soften the change of sigma itself
+    const sig2 = new Float32Array(N);
+    for (let f = 0; f < N; f++) { let m = sig[f]; for (let i = -25; i <= 25; i++) m = Math.min(m + 0, sig[Math.min(N - 1, Math.max(0, f + i))] < m ? sig[Math.min(N - 1, Math.max(0, f + i))] + Math.abs(i) * (sigma - chaseSigma) / 25 : m); sig2[f] = Math.max(chaseSigma, Math.min(sigma, m)); }
     const out = new Array(N);
     for (let f = 0; f < N; f++) {
+      const sg = sig2[f], R = Math.ceil(sg * 3);
       const v = new THREE.Vector3(); let ws = 0;
-      for (let i = -R; i <= R; i++) { const g = Math.min(N - 1, Math.max(0, f + i)); v.addScaledVector(arr[g], w[i + R]); ws += w[i + R]; }
+      for (let i = -R; i <= R; i++) { const w = Math.exp(-i * i / (2 * sg * sg)); const g = Math.min(N - 1, Math.max(0, f + i)); v.addScaledVector(arr[g], w); ws += w; }
       v.divideScalar(ws);
       const edge = Math.min(f, N - 1 - f);
       out[f] = edge < R ? arr[f].clone().lerp(v, edge / R) : v;
     }
     return (f) => out[Math.max(0, Math.min(N - 1, Math.round(f)))].clone();
   };
-  const camPos = smooth(rawPos, 15);
+  const camPos = smooth(rawPos, 15, 3);
   // smooth the viewing DIRECTION (not the look point): no sudden turns, even when the target switches
   const dirSm = smooth((f) => rawLook(f).sub(rawPos(f)).normalize(), 22);
   // never look straight up/down (that makes the picture spin) and limit how fast the camera turns
@@ -404,6 +454,21 @@
     kN.pos = k0.pos.slice(); kN.rot = kN.rot.map((v, i) => k0.rot[i] + Math.round((v - k0.rot[i]) / 360) * 360);   // same pose as the start
   }
   ed.render.camera = cam.userData.s3d.id;
+  // camera must not fly through houses, trees, lamps, the water tower or the text
+  const statics = [];
+  ed.root.updateMatrixWorld(true);
+  for (const g of [city, gText]) g.traverse(o => { if (o.isMesh && !o.userData.editorOnly && o !== ground && !cars.some(c => { let p = o; while (p) { if (p === c.car) return true; p = p.parent; } return false; })) { const bx = new THREE.Box3().setFromObject(o); let n = o; while (n && !n.name) n = n.parent; bx.name = n ? n.name : '?'; statics.push(bx); } });
+  const hits = [];
+  let minClear = Infinity;
+  for (let f = 0; f <= END; f += 2) {
+    const p = camPos(f);
+    let c = p.y - 1;
+    let who = 'Boden';
+    for (const bx of statics) { const d = bx.distanceToPoint(p); if (d < c) { c = d; who = bx.name; } }
+    minClear = Math.min(minClear, c);
+    if (c < 2) hits.push([+(f / FPS).toFixed(1), +c.toFixed(1), who]);
+  }
+  window.CAMHITS = { minClear: +minClear.toFixed(1), hits: hits.filter(h => h[1] < 1.2), n: hits.length };
 
   // ---------- asteroid belt (rotates slowly, every rock spins) ----------
   const belt = group(L('Asteroidengürtel', 'Asteroid belt'));
@@ -412,7 +477,7 @@
   belt.rotation.set(0, 60 * Math.PI / 180, 0); setKey(belt.userData.s3d.keys, END, captureObject(belt), 'linear');
   belt.rotation.set(0, 0, 0);
   const beltAngle = (f) => 60 * Math.PI / 180 * f / END;
-  const camSamples = []; for (let f = 0; f <= END; f += 10) camSamples.push([f, camPos(Math.min(f, END - 1))]);
+  const camSamples = []; for (let f = 0; f <= END; f += 2) camSamples.push([f, camPos(Math.min(f, END - 1))]);
   const minDist = (lp) => {
     let md = Infinity;
     for (const [f, cp] of camSamples) { const w = lp.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), beltAngle(f)); md = Math.min(md, w.distanceTo(cp)); }
@@ -426,13 +491,15 @@
   const flyModels = ['car_taxi', 'car_police', 'car_sedan', 'car_hatchback', 'car_stationwagon', 'car_taxi', 'car_sedan', 'car_police', 'car_hatchback'];
   const Yax = new THREE.Vector3(0, 1, 0);
   const fixedRocks = flyby.map(fb => ({ size: fb.size, lp: fb.Q.clone().applyAxisAngle(Yax, -beltAngle(T(fb.tc))) }));
-  const showTimes = [57, 61, 65, tEndText + 12, tEndText + 21];             // these cars cross right in front of the camera
-  for (let tries = 0; flyers.length < 9 && tries < 1500; tries++) {
-    const show = flyers.length < showTimes.length;
+  const showTimes = [156, 168, 180, tEndText + 13.5, tEndText + 31.5];             // these cars cross right in front of the camera
+  let slot = 0, slotTries = 0;
+  for (let tries = 0; flyers.length < 9 && tries < 3000; tries++) {
+    if (slot < showTimes.length && slotTries++ > 200) { slot++; slotTries = 0; }   // this show moment doesn't work → next one
+    const show = slot < showTimes.length;
     let c, a, b, tiltX = R(-12, 12) * Math.PI / 180, tiltZ = R(-12, 12) * Math.PI / 180, speed = R(26, 40), dir = rnd() < 0.5 ? 1 : -1, ph = rnd() * Math.PI * 2;
     if (show) {
       // circle through a point 30–45 m in front of the camera, crossing the view
-      const tc = T(showTimes[flyers.length] + R(-1.5, 1.5));
+      const tc = T(showTimes[slot] + R(-1.5, 1.5));
       const cp = camPos(tc), fwd = camLook(tc).sub(cp).normalize();
       const P = cp.clone().addScaledVector(fwd, R(24, 32)).add(new THREE.Vector3(0, R(-4, 4), 0));
       const n = new THREE.Vector3(fwd.x, 0, fwd.z).normalize();
@@ -456,7 +523,7 @@
       for (const fr of fixedRocks) if (fr.lp.clone().applyAxisAngle(Yax, beltAngle(k * CS)).distanceTo(track[k]) < fr.size * 1.7 + 10) ok = false;
       for (const o of flyers) if (o.track[k].distanceTo(track[k]) < 15) { ok = false; break; }
     }
-    if (ok) flyers.push({ posAt, track });
+    if (ok) { flyers.push({ posAt, track }); if (show) { slot++; slotTries = 0; } } else window.FLYREJ = (window.FLYREJ || 0) + 1;
   }
   for (let n = 0; n < flyers.length; n++) {
     const fc = flyers[n];
@@ -525,5 +592,5 @@
   const bytes = await encodeProject(proj);
   await platform.writeFile(window.OUT || '/tmp/Stadt-im-All.s3d', bytes);
   let objs = 0; ed.forEachObject(() => objs++);
-  return { objs, made, close, bytes: bytes.length, cars: cars.length, flyers: flyers.length, tEndText, maxW: Math.round(maxW), keys: (() => { let n = 0; ed.forEachObject(o => n += o.userData.s3d.keys.length); return n; })() };
+  return { flyrej: window.FLYREJ, camhits: window.CAMHITS, objs, made, close, bytes: bytes.length, cars: cars.length, flyers: flyers.length, tEndText, maxW: Math.round(maxW), keys: (() => { let n = 0; ed.forEachObject(o => n += o.userData.s3d.keys.length); return n; })() };
 })()
