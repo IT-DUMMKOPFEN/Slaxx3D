@@ -1,7 +1,7 @@
 /* Slaxx3D – translations (Deutsch / English). Done by IT-DUMMKOPFEN – GPL-3.0-or-later */
 
 const DE = {
-  'rig.addTitle': 'Skelette', 'mat.emitMap': 'Textur leuchtet', 'rig.noBool': 'Objekte, die sich mit einem Skelett verformen, erst vom Skelett lösen.', 'rig.typeName': 'Skelett', 'rig.title': 'Skelett', 'rig.added': '{n} eingefügt – jetzt „Modell zuordnen…“ klicken',
+  'rig.addTitle': 'Skelette', 'rig.balls': 'Bälle: {n} – sie fliegen passend zu den Händen.', 'rig.noBalls': 'Keine Bälle gefunden: lege 1–3 kleine Kugeln an (z. B. „Ball“) oder wähle sie vorher aus.', 'mat.emitMap': 'Textur leuchtet', 'rig.noBool': 'Objekte, die sich mit einem Skelett verformen, erst vom Skelett lösen.', 'rig.typeName': 'Skelett', 'rig.title': 'Skelett', 'rig.added': '{n} eingefügt – jetzt „Modell zuordnen…“ klicken',
   'rig.bind': 'Modell zuordnen…', 'rig.bindTip': 'Ein fertiges Modell an dieses Skelett hängen – egal ob aus vielen Teilen oder aus einem Stück',
   'rig.anim': 'Animation…', 'rig.animTip': 'Fertige Animationen (Gehen, Rennen, Springen …) auf das Skelett legen',
   'rig.boundN': '{n} Teile hängen an diesem Skelett.', 'rig.noneBound': 'Noch kein Modell zugeordnet.',
@@ -170,7 +170,7 @@ const DE = {
 };
 
 const EN = {
-  'rig.addTitle': 'Skeletons', 'mat.emitMap': 'Texture glows', 'rig.noBool': 'Release objects that bend with a skeleton from it first.', 'rig.typeName': 'Skeleton', 'rig.title': 'Skeleton', 'rig.added': '{n} added – now click “Bind model…”',
+  'rig.addTitle': 'Skeletons', 'rig.balls': 'Balls: {n} – they fly in time with the hands.', 'rig.noBalls': 'No balls found: add 1–3 small spheres (e.g. “Ball”) or select them first.', 'mat.emitMap': 'Texture glows', 'rig.noBool': 'Release objects that bend with a skeleton from it first.', 'rig.typeName': 'Skeleton', 'rig.title': 'Skeleton', 'rig.added': '{n} added – now click “Bind model…”',
   'rig.bind': 'Bind model…', 'rig.bindTip': 'Attach a finished model to this skeleton – no matter if it has many parts or is one piece',
   'rig.anim': 'Animation…', 'rig.animTip': 'Put ready-made animations (walk, run, jump …) on the skeleton',
   'rig.boundN': '{n} parts are attached to this skeleton.', 'rig.noneBound': 'No model bound yet.',

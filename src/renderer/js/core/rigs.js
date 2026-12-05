@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RIGS } from './rigdefs.js';
 import { isS3D, MESH_TYPES, serializeObject, deserializeObject, disposeObject, DEG } from './objects.js';
-import { setKey, captureObject } from './animation.js';
+import { setKey, captureObject, evaluate } from './animation.js';
 import { packWeights, attachSkinAttributes } from './skin.js';
 
 export { RIGS };
@@ -329,7 +329,7 @@ export async function listAnims(kind) {
     if (!humanIndex) {
       try { humanIndex = await (await fetch('anims/human/index.json')).json(); } catch (e) { humanIndex = []; }
     }
-    return [...PROC.human.map(p => ({ id: p.id, de: p.de, en: p.en, loop: p.loop, proc: true })), ...humanIndex.map(c => Object.assign({ mocap: true }, c))];
+    return [...PROC.human.map(p => ({ id: p.id, de: p.de, en: p.en, loop: p.loop, balls: p.balls, proc: true })), ...humanIndex.map(c => Object.assign({ mocap: true }, c))];
   }
   return (PROC[kind] || []).map(p => ({ id: p.id, de: p.de, en: p.en, loop: p.loop, proc: true }));
 }
@@ -547,9 +547,123 @@ function humanPoses(id) {
   return [[0, P([0, 0, 0], arms)]];
 }
 
+/* ---------- juggling (3-ball cascade) ----------
+   one beat = 10 frames at 25 fps; the hands throw in turn (left on even beats, right on odd beats).
+   every ball flies 2 beats to the other hand, rests 1 beat there and is thrown again → pattern = 6 beats */
+export const JUGGLE_BEAT = 10;
+function periodic(points, u) {
+  // smooth closed curve through [u, value] points (Catmull-Rom, u in 0..1)
+  u = ((u % 1) + 1) % 1;
+  const n = points.length;
+  let i = 0; while (i < n - 1 && points[i + 1][0] <= u) i++;
+  const p = (k) => points[((k % n) + n) % n];
+  const u0 = p(i)[0], u1 = i + 1 < n ? p(i + 1)[0] : 1;
+  const t = (u - u0) / (u1 - u0 || 1);
+  const a = p(i - 1)[1], b = p(i)[1], c = p(i + 1)[1], d = p(i + 2)[1];
+  return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+}
+function juggleClip() {
+  const fps = 25, B = JUGGLE_BEAT, n = 6 * B;
+  const keys = RIGS.human.bones.map(b => b.key);
+  const rot = Object.fromEntries(keys.map(k => [k, []])), root = [];
+  // hand cycle u: 0 = throw (inside, high), 0.5 = catch (outside), 0.75 = lowest point of the scoop
+  const elbow = [[0, -118], [0.25, -104], [0.5, -96], [0.75, -78]];
+  const out = [[0, 0], [0.25, 0.65], [0.5, 1], [0.75, 0.55]];
+  const lift = [[0, -30], [0.25, -27], [0.5, -25], [0.75, -21]];
+  for (let f = 0; f < n; f++) {
+    const R = {};
+    for (const side of ['l', 'r']) {
+      const u = side === 'l' ? f / (2 * B) : (f - B) / (2 * B);
+      const o = periodic(out, u), e = periodic(elbow, u), l = periodic(lift, u);
+      const sg = side === 'l' ? 1 : -1;
+      R['shoulder_' + side] = [0, 0, sg * 2];
+      R['upperarm_' + side] = [l, sg * (-24 + 30 * o), sg * (5 + 9 * o)];
+      R['forearm_' + side] = [e, 0, 0];
+      const uu = ((u % 1) + 1) % 1;
+      R['hand_' + side] = [-28 + (uu < 0.12 ? -25 * Math.sin(uu / 0.12 * Math.PI) : 0), 0, 0];
+      R['thigh_' + side] = [-7, 0, sg * 3];
+      R['shin_' + side] = [12 + 3 * Math.cos(f / B * Math.PI * 2), 0, 0];
+      R['foot_' + side] = [-5, 0, 0];
+    }
+    const beat = f / B * Math.PI * 2;
+    R.hips = [3, 0, 0];
+    R.spine = [-2 + Math.cos(beat) * 0.8, Math.sin(beat / 2) * 2, 0];
+    R.chest = [-2, Math.sin(beat / 2) * 2, 0];
+    R.neck = [-6, Math.sin(beat / 2) * 3, 0];
+    R.head = [-14 + Math.cos(beat) * 2, Math.sin(beat / 2) * 4, 0];
+    for (const k of keys) rot[k].push((R[k] || [0, 0, 0]).map(v => Math.round(v * 10) / 10));
+    root.push([0, Math.round((-0.012 - 0.006 * Math.cos(beat)) * 1e4) / 1e4, 0]);
+  }
+  return { id: 'juggle', fps, n, loop: true, move: [0, 0, 0], root, rot, balls: true, beat: B };
+}
+
+/**
+ * keys for the juggling balls so that they fly on real throw curves (gravity) from hand to hand.
+ * Needs the juggling animation on the rig (same start, speed and length).
+ */
+export function juggleBalls(editor, rig, balls, { start = 0, end, speed = 1 } = {}) {
+  const J = rigJoints(rig), hand = { l: J.get('hand_l'), r: J.get('hand_r') };
+  if (!hand.l || !hand.r || !balls.length) return 0;
+  const fps = editor.anim.fps;
+  const beatF = JUGGLE_BEAT / 25 * fps / speed;                  // frames per beat
+  const g = 9.81, T = 2 * beatF / fps;                            // flight time in seconds
+  const saved = editor.anim.frame;
+  // palm positions of both hands for every frame (+ one beat before/after)
+  const f0 = Math.floor(start - 3 * beatF), f1 = Math.ceil(end + 3 * beatF), period = 6 * beatF;
+  const palm = { l: [], r: [] };
+  const tmp = new THREE.Vector3();
+  for (let f = f0; f <= f1; f++) {
+    // outside the animated range use the matching frame of the periodic pattern
+    let fe = f;
+    if (fe < start) fe += Math.ceil((start - fe) / period) * period;
+    if (fe > end) fe -= Math.ceil((fe - end) / period) * period;
+    evaluate(editor, fe);
+    rig.updateWorldMatrix(true, true);
+    for (const s of ['l', 'r']) {
+      const hj = hand[s], tip = V(hj.userData.s3d.joint.tip);
+      const sc = new THREE.Vector3(); hj.getWorldScale(sc);
+      tmp.copy(tip).multiplyScalar(0.55).applyMatrix4(hj.matrixWorld);
+      palm[s].push(tmp.clone());
+    }
+  }
+  const palmAt = (s, f) => { const x = Math.max(f0, Math.min(f1, f)) - f0, i = Math.floor(x), u = x - i; const a = palm[s][Math.min(i, palm[s].length - 1)], b = palm[s][Math.min(i + 1, palm[s].length - 1)]; return a.clone().lerp(b, u); };
+  const handOfBeat = (k) => (((k % 2) + 2) % 2 === 0 ? 'l' : 'r');
+  let n = 0;
+  balls.slice(0, 3).forEach((ball, j) => {
+    const r = (ball.userData.s3d.params && ball.userData.s3d.params.r || 0.06) * ball.getWorldScale(new THREE.Vector3()).x;
+    const keys = ball.userData.s3d.keys = ball.userData.s3d.keys.filter(k => k.f < start || k.f > end);
+    for (let f = Math.round(start); f <= Math.round(end); f++) {
+      const tb = (f - start) / beatF;
+      // last throw of this ball: beats j, j+3, j+6, … (also before the start → endless pattern)
+      const k = j + Math.floor((tb - j) / 3) * 3;
+      const dt = tb - k;                                         // beats since the throw
+      let p;
+      const from = handOfBeat(k), to = handOfBeat(k + 1);
+      if (dt < 2) {
+        const P0 = palmAt(from, start + k * beatF), P1 = palmAt(to, start + (k + 2) * beatF);
+        const u = dt / 2, tau = u * T;
+        p = P0.clone().lerp(P1, u);
+        p.y += 0.5 * g * tau * (T - tau);
+      } else p = palmAt(to, f);
+      p.y += r * 1.05;
+      // world → local of the ball's parent
+      const lp = ball.parent.worldToLocal(p.clone());
+      ball.position.copy(lp);
+      const cap = captureObject(ball);
+      cap.rot = [0, (f * 9) % 360, 0];
+      setKey(keys, f, cap, 'linear');
+      n++;
+    }
+  });
+  evaluate(editor, saved);
+  editor.emit('keys');
+  return n;
+}
+
 const PROC = {
   human: [
     { id: 'idle', de: 'Stehen & atmen', en: 'Idle (breathing)', loop: true, poses: () => humanPoses('idle') },
+    { id: 'juggle', de: 'Jonglieren (3 Bälle)', en: 'Juggling (3 balls)', loop: true, balls: true, gen: juggleClip },
     { id: 'nod', de: 'Nicken', en: 'Nod', poses: () => humanPoses('nod') },
     { id: 'shake', de: 'Kopf schütteln', en: 'Shake head', poses: () => humanPoses('shake') },
     { id: 'cheer', de: 'Jubeln', en: 'Cheer', poses: () => humanPoses('cheer') },
@@ -582,6 +696,7 @@ const PROC = {
 
 /** builds a clip (same format as the mocap clips) from a gait or from key poses */
 function genClip(kind, p) {
+  if (p.gen) return p.gen(kind);
   const fps = 25;
   const def = RIGS[kind];
   const keys = def.bones.map(b => b.key);

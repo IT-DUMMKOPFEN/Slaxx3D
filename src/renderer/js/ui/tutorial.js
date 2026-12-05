@@ -9,7 +9,7 @@ import { MESH_TYPES, isS3D } from '../core/objects.js';
 import { applyPath } from '../core/campaths.js';
 import { imageDialog } from './exportdlg.js';
 import { cameraPathDialog } from './campathdlg.js';
-import { createRig, isRig, rigOf, rigJoints, fitRig, bindRig, boundCount, loadClip, applyClip, restPose } from '../core/rigs.js';
+import { createRig, isRig, rigOf, rigJoints, fitRig, bindRig, boundCount, loadClip, applyClip, restPose, juggleBalls } from '../core/rigs.js';
 
 const wp = (o) => o.getWorldPosition(new THREE.Vector3());
 const objs = (app) => app.editor.objects();
@@ -397,9 +397,195 @@ function manSteps() {
   ];
 }
 
+
+/* ================= tutorial 3: a juggling robot clown ================= */
+const J_YEL = { color: '#ffc928', rough: 0.4, clearcoat: 0.5 }, J_RED = { color: '#e8344e', rough: 0.35, clearcoat: 0.6 }, J_WHITE = { color: '#f4f4f6', rough: 0.45 };
+const J_BLUE = { color: '#2f5bd3', rough: 0.55 }, J_METAL = { color: '#c9d3dd', metal: 0.7, rough: 0.28 }, J_BLACK = { color: '#111318', rough: 0.15, clearcoat: 1 };
+const BALL_COLORS = ['#ff2d55', '#ffcc00', '#00c8ff'];
+function stage(app) { return byType(app, 'cylinder').find(o => { const p = P(o), s = sc(o); return Math.max(p.rt, p.rb) * s.x >= 1.5 && Math.abs(wp(o).y + p.h * s.y / 2) < 0.08; }) || null; }
+function curtainParts(app) { return byType(app, 'cylinder').filter(o => P(o).h * sc(o).y >= 2.5 && wp(o).z < -1); }
+function robotTorso(app) { return byType(app, 'cylinder').find(o => { const p = P(o), s = sc(o); return Math.max(p.rt, p.rb) * s.x >= 0.12 && Math.max(p.rt, p.rb) * s.x <= 0.32 && p.h * s.y >= 0.35 && p.h * s.y <= 0.85 && wp(o).y > 0.95 && wp(o).y < 1.5; }) || null; }
+function robotHead(app) { return byType(app, 'box').find(o => { const p = P(o), s = sc(o); return p.w * s.x >= 0.15 && p.w * s.x <= 0.45 && wp(o).y > 1.5 && wp(o).y < 1.9; }) || null; }
+function hatObj(app) { return byType(app, 'cone').find(o => wp(o).y > 1.75) || null; }
+function freeBalls(app) { return byType(app, 'sphere').filter(o => !rigOf(o) && P(o).r * sc(o).x >= 0.03 && P(o).r * sc(o).x <= 0.14); }
+function robotGroup(app) { return byType(app, 'group').find(g => !isRig(g) && countMeshes(g) >= 12) || null; }
+function spotLight(app) { return objs(app).find(o => o.userData.s3d.type === 'spot') || null; }
+
+function buildStage(app) {
+  if (!stage(app)) mk(app, 'cylinder', L('Bühne', 'Stage'), { rt: 3, rb: 3.1, h: 0.3, seg: 64 }, { color: '#8a5a2e', rough: 0.5, clearcoat: 0.3 }, [0, -0.15, 0]);
+  objs(app).filter(o => o.userData.s3d.type === 'plane' && P(o).w >= 10).forEach(o => app.editor.remove([o]));
+}
+function buildCurtain(app) {
+  if (curtainParts(app).length >= 6) return;
+  for (let i = 0; i < 15; i++) mk(app, 'cylinder', L('Vorhang', 'Curtain'), { rt: 0.24, rb: 0.24, h: 4.4, seg: 24 }, { color: '#9b0f24', rough: 0.85, sheen: 0.6 }, [-3.15 + i * 0.45, 2.2, -2.3 - (i % 2) * 0.12]);
+}
+function buildRobotBody(app) {
+  if (!robotTorso(app)) mk(app, 'cylinder', L('Bauch', 'Body'), { rt: 0.19, rb: 0.16, h: 0.55, seg: 40 }, J_YEL, [0, 1.22, 0]);
+  if (!robotHead(app)) {
+    mk(app, 'box', L('Roboterkopf', 'Robot head'), { w: 0.28, h: 0.26, d: 0.26, round: 0.05 }, J_METAL, [0, 1.66, 0]);
+    mk(app, 'sphere', L('Auge', 'Eye'), { r: 0.032, seg: 20, rings: 14 }, J_BLACK, [0.065, 1.7, 0.125]);
+    mk(app, 'sphere', L('Auge', 'Eye'), { r: 0.032, seg: 20, rings: 14 }, J_BLACK, [-0.065, 1.7, 0.125]);
+    mk(app, 'sphere', L('Clownsnase', 'Clown nose'), { r: 0.045, seg: 24, rings: 16 }, J_RED, [0, 1.64, 0.14]);
+  }
+}
+function buildRobotLimbs(app) {
+  const have = (list, x, y, d) => list.some(o => Math.abs(wp(o).x - x) < 0.06 && Math.abs(wp(o).y - y) < d);
+  const arms = armParts(app), legs = legParts(app), hands = handParts(app), feet = footParts(app);
+  for (const sg of [1, -1]) {
+    if (!have(arms, 0.26 * sg, 1.29, 0.1)) mk(app, 'capsule', L('Oberarm', 'Upper arm'), { r: 0.05, len: 0.18 }, J_RED, [0.26 * sg, 1.29, 0]);
+    if (!have(arms, 0.26 * sg, 1.02, 0.1)) mk(app, 'capsule', L('Unterarm', 'Forearm'), { r: 0.045, len: 0.17 }, J_WHITE, [0.26 * sg, 1.02, 0]);
+    if (!have(hands, 0.26 * sg, 0.82, 0.1)) mk(app, 'sphere', L('Handschuh', 'Glove'), { r: 0.058, seg: 24, rings: 16 }, J_WHITE, [0.26 * sg, 0.82, 0]);
+    if (!have(legs, 0.1 * sg, 0.71, 0.12)) mk(app, 'capsule', L('Oberschenkel', 'Thigh'), { r: 0.07, len: 0.3 }, J_BLUE, [0.1 * sg, 0.71, 0]);
+    if (!have(legs, 0.1 * sg, 0.29, 0.12)) mk(app, 'capsule', L('Unterschenkel', 'Lower leg'), { r: 0.06, len: 0.3 }, J_BLUE, [0.1 * sg, 0.29, 0]);
+    if (!have(feet, 0.1 * sg, 0.04, 0.1)) mk(app, 'box', L('Clownsschuh', 'Clown shoe'), { w: 0.12, h: 0.08, d: 0.3, round: 0.04 }, J_RED, [0.1 * sg, 0.04, 0.07]);
+  }
+}
+function groupRobot(app) {
+  const r0 = humanRig(app);
+  if (r0 && boundCount(app.editor, r0) >= 12) return null;
+  if (robotGroup(app)) return robotGroup(app);
+  buildRobotBody(app); buildRobotLimbs(app);
+  const head = robotHead(app);
+  const face = byType(app, 'sphere').filter(o => head && Math.abs(wp(o).y - wp(head).y) < 0.15 && Math.abs(wp(o).x) < 0.15 && o.parent === app.editor.root);
+  const parts = [robotTorso(app), head, ...face, ...armParts(app), ...handParts(app), ...legParts(app), ...footParts(app)].filter(o => o && o.parent === app.editor.root);
+  return app.editor.group(parts, L('Roboter-Clown', 'Robot clown'));
+}
+function bindRobot(app) {
+  const ed = app.editor;
+  const r0 = humanRig(app);
+  if (r0 && boundCount(ed, r0) >= 12) { app.tutEvents.add('bind'); return r0; }
+  const g = groupRobot(app), rig = humanRig(app) || app.addRig('human');
+  restPose(rig); fitRig(ed, rig, [g]); bindRig(ed, rig, [g], 'auto');
+  ed.select([rig]);
+  app.tutEvents.add('bind');
+  return rig;
+}
+function buildHat(app) {
+  const ed = app.editor, rig = bindRobot(app);
+  let hat = hatObj(app);
+  if (!hat) {
+    hat = mk(app, 'cone', L('Zauberhut', 'Party hat'), { r: 0.12, h: 0.3, seg: 40 }, { color: '#7b3fe4', rough: 0.4, clearcoat: 0.6 }, [0, 1.94, 0]);
+    const pom = mk(app, 'sphere', L('Bommel', 'Pompom'), { r: 0.04, seg: 20, rings: 14 }, J_YEL, [0, 2.1, 0]);
+    ed.setParent(pom, hat);
+  }
+  if (rigOf(hat) !== rig) bindRig(ed, rig, [hat], 'rigid');
+}
+function buildBalls(app) {
+  const have = freeBalls(app);
+  for (let i = have.length; i < 3; i++) mk(app, 'sphere', 'Ball ' + (i + 1), { r: 0.065, seg: 40, rings: 28 }, { color: BALL_COLORS[i], metal: 0.55, rough: 0.08, clearcoat: 1 }, [-0.5 + i * 0.5, 0.065, 0.6]);
+}
+function juggled(app) { const r = humanRig(app); if (!r) return false; const h = rigJoints(r).get('hips'); return !!h && h.userData.s3d.keys.length >= 50 && freeBalls(app).filter(b => b.userData.s3d.keys.length >= 100).length >= 3; }
+async function juggleNow(app) {
+  const ed = app.editor;
+  buildHat(app); buildBalls(app);
+  const rig = humanRig(app);
+  const clip = await loadClip('human', 'juggle');
+  const end = applyClip(ed, rig, clip, { start: 0, repeat: 4 });
+  juggleBalls(ed, rig, freeBalls(app).slice(0, 3), { start: 0, end });
+  ed.anim.start = 0; ed.anim.end = end - 1;     // frame "end" = frame 0 again → seamless loop
+  ed.setFrame(0, { force: true });
+  app.timeline.fit();
+  app.tutEvents.add('anim');
+}
+function buildSpot(app) {
+  const ed = app.editor;
+  if (spotLight(app)) return;
+  const sp = ed.create('spot', { name: L('Bühnenlicht', 'Stage light'), light: { color: '#fff1d6', intensity: 220, range: 0, angle: 26, penumbra: 0.45, shadow: true, soft: 1.4 } });
+  ed.add(sp); sp.position.set(1.6, 4.6, 3.2); sp.updateMatrixWorld(true); sp.lookAt(0, 1.1, 0);
+  const sun = objs(app).find(o => o.userData.s3d.type === 'sun');
+  if (sun) { sun.userData.s3d.light.intensity = 0.8; ed.updateObj(sun); }
+  // lights out in the hall: dark background, little ambient light
+  Object.assign(ed.world.bg, { mode: 'gradient', top: '#06070d', bottom: '#2b2019' });
+  ed.world.ambient.intensity = 0.1; ed.world.env.intensity = 0.6;
+  ed.applyWorld(); ed.emit('world');
+}
+async function swingCam(app) {
+  const ed = app.editor;
+  if (!juggled(app)) await juggleNow(app);
+  let cam = ed.activeCamera();
+  if (!cam) { cam = ed.create('camera', { name: L('Kamera', 'Camera') }); ed.add(cam); }
+  cam.position.set(0.6, 1.5, 3.1); cam.updateMatrixWorld(true); cam.lookAt(0, 1.35, 0);
+  const last = ed.anim.end;
+  applyPath(ed, cam, { preset: 'pendulum', target: chestOf(app), start: ed.anim.start, frames: last + 1 - ed.anim.start, smooth: false, height: 0.25, radius: 3.1 });
+  ed.anim.end = last;                           // keep the seamless loop (last frame + 1 = first frame)
+  ed.render.camera = cam.userData.s3d.id;
+  app.tutEvents.add('campath');
+}
+
+function jugglerSteps() {
+  const de = getLang() === 'de';
+  return [
+    { id: 'intro', icon: 'human',
+      title: de ? 'Der jonglierende Roboter-Clown' : 'The juggling robot clown',
+      text: de ? 'Diesmal baust du einen kleinen <b>Roboter-Clown</b> auf einer <b>Holzbühne</b> mit rotem Vorhang. Er bekommt ein Skelett und <b>jongliert drei glänzende Bälle</b> – auf echten Wurfbahnen, im Takt von Hand zu Hand. Die Kamera schwingt sanft hin und her, und am Ende ist alles eine <b>Endlosschleife</b>, die du als Film speichern kannst.'
+        : 'This time you build a little <b>robot clown</b> on a <b>wooden stage</b> with a red curtain. It gets a skeleton and <b>juggles three shiny balls</b> – on real throw curves, in rhythm from hand to hand. The camera swings gently back and forth, and in the end it’s an <b>endless loop</b> you can save as a film.',
+      startLabel: de ? 'Los geht’s – neue Szene' : 'Let’s go – new scene',
+      start: async (app) => app.tutorialScene() },
+    { id: 'stage', icon: 'cylinder', target: '[data-add="cylinder"]',
+      title: de ? '1. Die Bühne' : '1. The stage',
+      text: de ? 'Lösche den grauen <b>Boden</b> und füge einen <b>Zylinder</b> hinzu: Radius oben <b>3</b>, unten <b>3,1</b>, Höhe <b>0,3</b>, Position <b>Y −0,15</b> – dann ist die Oberkante genau auf Höhe 0. Gib ihm ein Holzbraun.'
+        : 'Delete the grey <b>floor</b> and add a <b>Cylinder</b>: top radius <b>3</b>, bottom <b>3.1</b>, height <b>0.3</b>, position <b>Y −0.15</b> – so its top is exactly at height 0. Give it a wood brown.',
+      check: (app) => !!stage(app), show: (app) => buildStage(app) },
+    { id: 'curtain', icon: 'cylinder', target: '[data-add="cylinder"]',
+      title: de ? '2. Der rote Vorhang' : '2. The red curtain',
+      text: de ? 'Ein Vorhang aus Falten: ein <b>Zylinder</b> mit Radius 0,24 und Höhe 4,4 auf <b>X −3,15 · Y 2,2 · Z −2,3</b>, dunkelrot und matt. Dann mit <kbd>Strg</kbd>+<kbd>D</kbd> mehrmals kopieren und jede Kopie um <b>0,45</b> nach rechts schieben – mindestens sechs Falten.'
+        : 'A curtain made of folds: a <b>Cylinder</b> with radius 0.24 and height 4.4 at <b>X −3.15 · Y 2.2 · Z −2.3</b>, dark red and matt. Then duplicate it several times with <kbd>Ctrl</kbd>+<kbd>D</kbd> and move each copy <b>0.45</b> to the right – at least six folds.',
+      check: (app) => curtainParts(app).length >= 6, show: (app) => buildCurtain(app) },
+    { id: 'body', icon: 'box', target: '[data-add="box"]',
+      title: de ? '3. Bauch und Roboterkopf' : '3. Body and robot head',
+      text: de ? '<ul><li><b>Bauch</b>: Zylinder, Radius oben 0,19 · unten 0,16 · Höhe 0,55 · Y 1,22, knallgelb.</li><li><b>Kopf</b>: Würfel 0,28 × 0,26 × 0,26 mit Rundung 0,05 auf Y 1,66 – mit etwas <b>Metall</b> im Material.</li><li><b>Gesicht</b>: zwei schwarze Kugeln (Radius 0,032) als Augen auf X ±0,065 · Y 1,7 · Z 0,125 und eine rote <b>Clownsnase</b> (Radius 0,045) auf Y 1,64 · Z 0,14.</li></ul>'
+        : '<ul><li><b>Body</b>: Cylinder, top radius 0.19 · bottom 0.16 · height 0.55 · Y 1.22, bright yellow.</li><li><b>Head</b>: Cube 0.28 × 0.26 × 0.26 with rounding 0.05 at Y 1.66 – with some <b>metal</b> in the material.</li><li><b>Face</b>: two black spheres (radius 0.032) as eyes at X ±0.065 · Y 1.7 · Z 0.125 and a red <b>clown nose</b> (radius 0.045) at Y 1.64 · Z 0.14.</li></ul>',
+      check: (app) => !!robotTorso(app) && !!robotHead(app), show: (app) => buildRobotBody(app) },
+    { id: 'limbs', icon: 'capsule', target: '[data-add="capsule"]',
+      title: de ? '4. Arme, Beine, Handschuhe, Schuhe' : '4. Arms, legs, gloves, shoes',
+      text: de ? 'Wie beim laufenden Menschen, nur bunter:<ul><li><b>Oberarm</b> Kapsel r 0,05 · Länge 0,18 · X 0,26 · Y 1,29 (rot), <b>Unterarm</b> r 0,045 · 0,17 · Y 1,02 (weiß)</li><li><b>Handschuh</b>: weiße Kugel r 0,058 auf Y 0,82</li><li><b>Oberschenkel</b> r 0,07 · 0,3 · X 0,1 · Y 0,71, <b>Unterschenkel</b> r 0,06 · 0,3 · Y 0,29 (blau)</li><li><b>Clownsschuh</b>: roter Würfel 0,12 × 0,08 × 0,3 auf Y 0,04 · Z 0,07</li></ul>Danach alles kopieren und auf die andere Seite setzen (X negativ).'
+        : 'Like the walking person, just more colorful:<ul><li><b>Upper arm</b> capsule r 0.05 · length 0.18 · X 0.26 · Y 1.29 (red), <b>forearm</b> r 0.045 · 0.17 · Y 1.02 (white)</li><li><b>Glove</b>: white sphere r 0.058 at Y 0.82</li><li><b>Thigh</b> r 0.07 · 0.3 · X 0.1 · Y 0.71, <b>lower leg</b> r 0.06 · 0.3 · Y 0.29 (blue)</li><li><b>Clown shoe</b>: red cube 0.12 × 0.08 × 0.3 at Y 0.04 · Z 0.07</li></ul>Then duplicate everything and put it on the other side (negative X).',
+      check: (app) => armParts(app).length >= 4 && handParts(app).length >= 2 && legParts(app).length >= 4 && footParts(app).length >= 2, show: (app) => buildRobotLimbs(app) },
+    { id: 'group', icon: 'group', target: '#outlinerPanel',
+      title: de ? '5. Zum Roboter-Clown gruppieren' : '5. Group the robot clown',
+      text: de ? 'Wähle in der <b>Szene</b> alle Teile des Roboters aus – <b>nicht</b> die Bühne und den Vorhang – und drücke <kbd>Strg</kbd>+<kbd>G</kbd>.' : 'In the <b>Scene</b> tree select all parts of the robot – <b>not</b> the stage and the curtain – and press <kbd>Ctrl</kbd>+<kbd>G</kbd>.',
+      check: (app) => !!robotGroup(app) || (!!humanRig(app) && boundCount(app.editor, humanRig(app)) >= 12), show: (app) => { const g = groupRobot(app); if (g) app.editor.select([g]); } },
+    { id: 'rig', icon: 'bone', target: '[data-add="human"]',
+      title: de ? '6. Skelett rein' : '6. In goes the skeleton',
+      text: de ? 'Unter <b>Skelette</b> → <b>Mensch</b>. Dann rechts <b>„Modell zuordnen…“</b>, den <b>Roboter-Clown</b> anhaken, „An Modell anpassen“ an lassen und <b>„Zuordnen“</b>.' : 'Under <b>Skeletons</b> → <b>Human</b>. Then on the right <b>“Bind model…”</b>, tick the <b>robot clown</b>, keep “Fit to model” on and click <b>“Bind”</b>.',
+      check: (app) => { const r = humanRig(app); return !!r && boundCount(app.editor, r) >= 12; }, show: (app) => bindRobot(app) },
+    { id: 'hat', icon: 'cone', target: '[data-add="cone"]',
+      title: de ? '7. Ein Hut für den Clown' : '7. A hat for the clown',
+      text: de ? 'Ein <b>Kegel</b> (Radius 0,12 · Höhe 0,3) auf <b>Y 1,94</b> ist der Hut, gern lila mit einer gelben Bommel-Kugel obendrauf. Damit der Hut beim Jonglieren mitwackelt: Hut auswählen, dann das Skelett, <b>„Modell zuordnen…“</b> – „An Modell anpassen“ ist diesmal <b>aus</b>, denn das Skelett passt ja schon.'
+        : 'A <b>Cone</b> (radius 0.12 · height 0.3) at <b>Y 1.94</b> is the hat, maybe purple with a yellow pompom sphere on top. So the hat wobbles along while juggling: select the hat, then the skeleton, <b>“Bind model…”</b> – “Fit to model” is <b>off</b> this time, because the skeleton already fits.',
+      check: (app) => { const hh = hatObj(app); return !!hh && !!humanRig(app) && rigOf(hh) === humanRig(app); }, show: (app) => buildHat(app) },
+    { id: 'balls', icon: 'sphere', target: '[data-add="sphere"]',
+      title: de ? '8. Drei glänzende Bälle' : '8. Three shiny balls',
+      text: de ? 'Drei <b>Kugeln</b> mit Radius <b>0,065</b>, irgendwo auf der Bühne. Nenne sie <b>Ball 1</b>, <b>Ball 2</b>, <b>Ball 3</b>. Im Material: je eine Farbe (Rot, Gelb, Türkis), <b>Metall etwa 0,5</b>, <b>Rauheit fast 0</b> und <b>Klarlack</b> ganz hoch – dann glänzen sie und spiegeln die Bühne.'
+        : 'Three <b>Spheres</b> with radius <b>0.065</b>, anywhere on the stage. Name them <b>Ball 1</b>, <b>Ball 2</b>, <b>Ball 3</b>. In the material: one color each (red, yellow, turquoise), <b>metal about 0.5</b>, <b>roughness almost 0</b> and <b>clearcoat</b> all the way up – then they shine and mirror the stage.',
+      check: (app) => freeBalls(app).length >= 3, show: (app) => buildBalls(app) },
+    { id: 'juggle', icon: 'play', target: '#inspectorPanel',
+      title: de ? '9. Jonglieren!' : '9. Juggle!',
+      text: de ? 'Skelett auswählen → <b>„Animation…“</b> → <b>Jonglieren (3 Bälle)</b>. Slaxx3D findet die Bälle von selbst und lässt sie auf echten Wurfbahnen von Hand zu Hand fliegen. <b>Wiederholungen 4</b>, dann <b>„Animation anwenden“</b> und mit <kbd>Leertaste</kbd> anschauen.'
+        : 'Select the skeleton → <b>“Animation…”</b> → <b>Juggling (3 balls)</b>. Slaxx3D finds the balls by itself and lets them fly on real throw curves from hand to hand. <b>Repeats 4</b>, then <b>“Apply animation”</b> and watch it with <kbd>Space</kbd>.',
+      check: (app) => juggled(app), show: (app) => juggleNow(app) },
+    { id: 'light', icon: 'spot', target: '[data-add="spot"]',
+      title: de ? '10. Bühnenlicht' : '10. Stage light',
+      text: de ? 'Ein <b>Spot</b> von schräg oben macht echte Bühnenstimmung: Position etwa <b>X 1,6 · Y 4,6 · Z 3,2</b>, warmweiß, Öffnung 26°, auf den Clown gerichtet. Dann machst du im Saal das Licht aus: unter <b>Welt</b> den Hintergrund dunkel stellen und die Sonne etwas schwächer.'
+        : 'A <b>Spot</b> from above at an angle makes real stage mood: position about <b>X 1.6 · Y 4.6 · Z 3.2</b>, warm white, cone 26°, aimed at the clown. Then turn the lights off in the hall: under <b>World</b> make the background dark and the sun a bit weaker.',
+      check: (app) => !!spotLight(app), show: (app) => buildSpot(app) },
+    { id: 'camera', icon: 'path', target: '[data-tl="campath"]',
+      title: de ? '11. Die Kamera schwingt mit' : '11. The camera swings along',
+      text: de ? '<b>Kamerafahrt…</b> → <b>Pendel</b>, Ziel: der Knochen <b>Brust</b>, Länge = die ganze Animation. Weil die Kamera am Ende wieder genau dort ist, wo sie angefangen hat, wird daraus eine perfekte <b>Endlosschleife</b>.'
+        : '<b>Camera move…</b> → <b>Pendulum</b>, target: the <b>Chest</b> bone, length = the whole animation. Because the camera ends exactly where it started, this becomes a perfect <b>endless loop</b>.',
+      check: (app) => { const c = app.editor.activeCamera(); const tg = c && c.userData.s3d.look ? app.editor.find(c.userData.s3d.look) : null; return !!c && c.userData.s3d.keys.length >= 8 && !!tg && rigOf(tg) === humanRig(app); },
+      show: async (app) => { await swingCam(app); app.viewport.setView('camera'); app.timeline.play(); } },
+    { id: 'done', icon: 'heart',
+      title: de ? 'Manege frei! 🎉' : 'Showtime! 🎉',
+      text: de ? 'Dein Roboter-Clown jongliert in einer Endlosschleife. Ideen:<ul><li><b>Rendern → Film (MP4)</b> mit dem <b>Pathtracer</b> – dann spiegeln sich Bühne, Vorhang und Clown in den Bällen.</li><li>Unter <b>Animation…</b> das <b>Tempo</b> ändern: schneller jonglieren!</li><li>Probier andere Farben, einen zweiten Clown oder bunte Spots.</li></ul>'
+        : 'Your robot clown juggles in an endless loop. Ideas:<ul><li><b>Render → Film (MP4)</b> with the <b>path tracer</b> – then stage, curtain and clown mirror in the balls.</li><li>Change the <b>speed</b> under <b>Animation…</b>: juggle faster!</li><li>Try other colors, a second clown or colorful spots.</li></ul>' }
+  ];
+}
+
 export const TUTORIALS = [
   { id: 'table', icon: 'graduation', de: 'Tisch mit Kerze', en: 'Table with candle', dde: 'Modellieren, Material, Licht, Kamera, Bild und Kamerafahrt', den: 'Modeling, material, light, camera, image and camera move' },
-  { id: 'man', icon: 'human', de: 'Laufender Mensch', en: 'Walking person', dde: 'Einfacher Mensch, Skelett, Lauf-Animation und Kamerafahrt', den: 'Simple person, skeleton, walk animation and camera move' }
+  { id: 'man', icon: 'human', de: 'Laufender Mensch', en: 'Walking person', dde: 'Einfacher Mensch, Skelett, Lauf-Animation und Kamerafahrt', den: 'Simple person, skeleton, walk animation and camera move' },
+  { id: 'juggler', icon: 'sphere', de: 'Jonglierender Roboter-Clown', en: 'Juggling robot clown', dde: 'Bühne, Figur, Skelett, Jonglieren mit echten Wurfbahnen, Endlosschleife', den: 'Stage, figure, skeleton, juggling on real throw curves, endless loop' }
 ];
 
 export class Tutorial {
@@ -414,7 +600,7 @@ export class Tutorial {
   start(kind = 'table') {
     this.stop();
     this.kind = kind;
-    this.steps = kind === 'man' ? manSteps() : tableSteps();
+    this.steps = kind === 'man' ? manSteps() : kind === 'juggler' ? jugglerSteps() : tableSteps();
     this.i = 0;
     this.app.tutEvents.clear();
     this.el = h('div', { class: 'tut' });

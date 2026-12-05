@@ -93,7 +93,7 @@ export const HELP = {
 <li><b>Abspielen:</b> <kbd>Leertaste</kbd>.</li>
 <li><b>Rendern:</b> Oben rechts <b>Rendern → Film (MP4)</b>.</li>
 </ul>
-<div class="tip">Am besten lernst du Slaxx3D mit den <b>interaktiven Tutorials</b> (Doktorhut-Symbol oben rechts): Im ersten baust du einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren. Im zweiten baust du einen einfachen Menschen, gibst ihm ein Skelett und lässt ihn laufen.</div>
+<div class="tip">Am besten lernst du Slaxx3D mit den <b>interaktiven Tutorials</b> (Doktorhut-Symbol oben rechts): Im ersten baust du einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren. Im zweiten baust du einen einfachen Menschen, gibst ihm ein Skelett und lässt ihn laufen. Im dritten jongliert ein Roboter-Clown auf einer Bühne drei Bälle in einer Endlosschleife.</div>
 <div class="tip">Tipp: Oben gibt es den Schalter <b>Einsteiger / Profi</b>. Im Einsteiger-Modus sind seltene Einstellungen ausgeblendet. Im Profi-Modus siehst du alles.</div>
 <h3>Ansicht steuern</h3>
 <ul><li>Linke Maustaste ziehen: Ansicht drehen</li><li>Rechte oder mittlere Maustaste: verschieben</li><li>Mausrad: zoomen (dorthin, wo die Maus zeigt)</li><li>Doppelklick auf ein Objekt oder <kbd>F</kbd>: Objekt ins Bild holen</li></ul>` },
@@ -181,7 +181,7 @@ export const HELP = {
 <h3>Selbst animieren</h3>
 <p>Knochen anklicken (sie sind durch das Modell hindurch sichtbar) und mit <b>Drehen</b> (<kbd>E</kbd>) bewegen. Mit Auto-Key entstehen dabei Keyframes – genau wie bei anderen Objekten. <b>Grundhaltung</b> stellt alles gerade, <b>Links → Rechts</b> spiegelt eine Haltung auf die andere Seite.</p>
 <h3>Fertige Animationen</h3>
-<p>Mit <b>„Animation…“</b> legst du fertige Bewegungen auf das Skelett. Für den <b>Menschen</b> gibt es echte <b>Motion-Capture-Aufnahmen</b> der Carnegie Mellon University: Gehen, Joggen, Rennen, Hochspringen, Weitsprung, Hampelmann, Winken, Boxen, Tanzen, Hinsetzen, Ball schießen, Dehnen und Rad schlagen – dazu Stehen & atmen, Nicken, Kopf schütteln, Jubeln und Verbeugen. <b>Hund</b> und <b>Katze</b> können Gehen, Traben, Rennen, Sitzen, Hinlegen, Springen, Umschauen und mehr.</p>
+<p>Mit <b>„Animation…“</b> legst du fertige Bewegungen auf das Skelett. Für den <b>Menschen</b> gibt es echte <b>Motion-Capture-Aufnahmen</b> der Carnegie Mellon University: Gehen, Joggen, Rennen, Hochspringen, Weitsprung, Hampelmann, Winken, Boxen, Tanzen, Hinsetzen, Ball schießen, Dehnen und Rad schlagen – dazu Stehen & atmen, Nicken, Kopf schütteln, Jubeln, Verbeugen und <b>Jonglieren</b>: Dabei fliegen bis zu drei Kugeln (z. B. „Ball 1–3“) auf echten Wurfbahnen im Takt von Hand zu Hand. <b>Hund</b> und <b>Katze</b> können Gehen, Traben, Rennen, Sitzen, Hinlegen, Springen, Umschauen und mehr.</p>
 <p><b>Wiederholungen</b> gelten für Bewegungen in Schleife (z. B. Gehen). <b>Auf der Stelle</b> lässt die Figur am Platz laufen – praktisch, wenn du sie selbst über die Bühne bewegen willst. Die Animation landet als ganz normale Keyframes in der Zeitleiste und lässt sich danach weiter bearbeiten.</p>
 <div class="tip">Für eine Kamerafahrt um eine laufende Figur wählst du als <b>Ziel</b> einen Knochen, z. B. <b>Brust</b>. Die Kamera kreist dann um den ganzen Weg und schaut immer auf die Figur.</div>` },
     { id: 'anim', icon: 'film', title: 'Animation', html: `
@@ -246,7 +246,7 @@ export const HELP = {
 <li><b>Play:</b> <kbd>Space</kbd>.</li>
 <li><b>Render:</b> top right <b>Render → Film (MP4)</b>.</li>
 </ul>
-<div class="tip">The best way to learn Slaxx3D are the <b>interactive tutorials</b> (graduation cap icon at the top right): in the first one you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table. In the second one you build a simple person, give it a skeleton and make it walk.</div>
+<div class="tip">The best way to learn Slaxx3D are the <b>interactive tutorials</b> (graduation cap icon at the top right): in the first one you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table. In the second one you build a simple person, give it a skeleton and make it walk. In the third one a robot clown juggles three balls on a stage in an endless loop.</div>
 <div class="tip">Tip: at the top there is the <b>Beginner / Pro</b> switch. Beginner mode hides rarely used settings, Pro mode shows everything.</div>
 <h3>Viewport navigation</h3>
 <ul><li>Drag left mouse: orbit</li><li>Right or middle mouse: pan</li><li>Mouse wheel: zoom (towards the cursor)</li><li>Double-click an object or press <kbd>F</kbd>: frame it</li></ul>` },
@@ -334,7 +334,7 @@ export const HELP = {
 <h3>Animate it yourself</h3>
 <p>Click a bone (bones are visible through the model) and turn it with <b>Rotate</b> (<kbd>E</kbd>). With Auto-Key this creates keyframes – just like with other objects. <b>Rest pose</b> straightens everything, <b>Left → right</b> mirrors a pose to the other side.</p>
 <h3>Ready-made animations</h3>
-<p><b>“Animation…”</b> puts ready-made movements on the skeleton. For the <b>human</b> there is real <b>motion capture</b> from Carnegie Mellon University: walk, jog, run, jump, long jump, jumping jacks, wave, boxing, dance, sit down, kick, stretch and cartwheel – plus idle, nod, shake head, cheer and bow. <b>Dog</b> and <b>cat</b> can walk, trot, run, sit, lie down, jump, look around and more.</p>
+<p><b>“Animation…”</b> puts ready-made movements on the skeleton. For the <b>human</b> there is real <b>motion capture</b> from Carnegie Mellon University: walk, jog, run, jump, long jump, jumping jacks, wave, boxing, dance, sit down, kick, stretch and cartwheel – plus idle, nod, shake head, cheer, bow and <b>juggling</b>: up to three spheres (e.g. “Ball 1–3”) fly on real throw curves from hand to hand in rhythm. <b>Dog</b> and <b>cat</b> can walk, trot, run, sit, lie down, jump, look around and more.</p>
 <p><b>Repeats</b> apply to looping movements (e.g. walk). <b>In place</b> keeps the character on the spot – handy if you want to move it across the stage yourself. The animation ends up as normal keyframes in the timeline and can be edited further.</p>
 <div class="tip">For a camera move around a walking character, choose a bone such as <b>Chest</b> as <b>target</b>. The camera then circles the whole way and always looks at the character.</div>` },
     { id: 'anim', icon: 'film', title: 'Animation', html: `

@@ -3,7 +3,7 @@
 import { h, ic, modal, numField, selectField, toggle, row, slider, toast } from './dom.js';
 import { t, getLang } from '../i18n.js';
 import { isS3D, MESH_TYPES, typeNameKey } from '../core/objects.js';
-import { RIGS, rigOf, isRig, rigJoints, fitRig, bindRig, unbindRig, unbindMesh, boundCount, restPose, tPose, mirrorPose, setBonesVisible, listAnims, loadClip, applyClip, bindSkins } from '../core/rigs.js';
+import { RIGS, rigOf, isRig, rigJoints, fitRig, bindRig, unbindRig, unbindMesh, boundCount, restPose, tPose, mirrorPose, setBonesVisible, listAnims, loadClip, applyClip, bindSkins, juggleBalls } from '../core/rigs.js';
 
 import { captureObject } from '../core/animation.js';
 
@@ -130,7 +130,19 @@ export async function animDialog(app, rig) {
     params.append(h('div', { class: 'note' }, t('rig.inPlaceHint')));
     params.append(row(t('rig.replace'), toggle({ value: st.replace, onChange: (v) => { st.replace = v; } })));
     if (a.src) params.append(h('div', { class: 'note' }, t('rig.source', { s: a.src })));
+    if (a.balls) {
+      const b = findBalls();
+      params.append(h('div', { class: 'note', style: { color: b.length ? '' : 'var(--danger)' } }, b.length ? t('rig.balls', { n: b.map(x => x.name).join(', ') }) : t('rig.noBalls')));
+    }
   };
+  // juggling balls: selected spheres, else spheres called "Ball…", else the smallest free spheres
+  function findBalls() {
+    const free = (o) => o.userData.s3d.type === 'sphere' && !rigOf(o) && !o.userData.s3d.skin;
+    let b = ed.selection.filter(free);
+    if (!b.length) b = ed.objects().filter(o => free(o) && /ball/i.test(o.name || ''));
+    if (!b.length) b = ed.objects().filter(o => free(o) && o.userData.s3d.params.r * o.scale.x <= 0.2).sort((x, y) => x.userData.s3d.params.r - y.userData.s3d.params.r);
+    return b.slice(0, 3);
+  }
   draw();
   const body = h('div', { class: 'path-dlg' },
     h('div', {}, h('div', { class: 'sec-title' }, t('rig.anims', { n: L(RIGS[kind]) })), grid),
@@ -144,6 +156,7 @@ export async function animDialog(app, rig) {
   async function go() {
     const clip = await loadClip(kind, st.id);
     const end = applyClip(ed, rig, clip, { start: st.start, repeat: st.repeat, speed: st.speed, inPlace: st.inPlace, replace: st.replace });
+    if (clip.balls) juggleBalls(ed, rig, findBalls(), { start: st.start, end, speed: st.speed });
     ed.setFrame(st.start, { force: true });
     ed.commit('anim');
     app.timeline.fit();
