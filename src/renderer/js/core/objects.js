@@ -172,6 +172,7 @@ export function createObject(type, data = {}, assets) {
     keys: data.keys ? JSON.parse(JSON.stringify(data.keys)) : [],
     look: data.look || null, locked: !!data.locked
   };
+  if (data.motion) s.motion = JSON.parse(JSON.stringify(data.motion));
   let obj;
   if (MESH_TYPES.has(type)) {
     if (type === 'mesh') s.geo = data.geo;
@@ -261,7 +262,7 @@ export function updateObject(obj, assets, opts = {}) {
       }
       if (s.type === 'sun') {
         const z = L.shadowSize || 12, c = obj.shadow.camera;
-        c.left = -z; c.right = z; c.top = z; c.bottom = -z; c.near = 0.1; c.far = 400;
+        c.left = -z; c.right = z; c.top = z; c.bottom = -z; c.near = 0.1; c.far = Math.max(400, z * 8);
         c.updateProjectionMatrix();
         obj.shadow.needsUpdate = true;
       }
@@ -289,6 +290,7 @@ export function serializeObject(obj) {
   if (!obj.visible) d.vis = false;
   if (s.locked) d.locked = true;
   if (s.look) d.look = s.look;
+  if (s.motion) d.motion = s.motion;
   if (s.params) d.params = Object.assign({}, s.params);
   if (s.geo) d.geo = s.geo;
   if (s.mat) d.mat = JSON.parse(JSON.stringify(s.mat));

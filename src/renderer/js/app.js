@@ -18,6 +18,7 @@ import { Timeline } from './ui/timeline.js';
 import { Preview } from './ui/preview.js';
 import { imageDialog, videoDialog, modelDialog } from './ui/exportdlg.js';
 import { cameraPathDialog } from './ui/campathdlg.js';
+import { motionDialog } from './ui/motiondlg.js';
 import { libraryDialog } from './ui/librarydlg.js';
 import { Tutorial, TUTORIALS } from './ui/tutorial.js';
 import { RIGS, RIG_ORDER } from './core/rigdefs.js';
@@ -429,6 +430,7 @@ class App {
       case 'renderVideo': videoDialog(this); break;
       case 'help': helpDialog(this); break;
       case 'campath': cameraPathDialog(this); break;
+      case 'motion': motionDialog(this); break;
       case 'library': libraryDialog(this); break;
       case 'tutorial': this.tutorialChooser(); break;
     }

@@ -299,6 +299,18 @@ export class Inspector {
       h('button', { class: 'btn sm', onclick: () => { ed.render.camera = s.id; vp.setView('camera'); } }, ic('camera'), t('insp.lookThrough')),
       h('button', { class: 'btn sm', 'data-tip': t('tip.camFromView'), onclick: () => { const before = new Map([[o, captureObject(o)]]); if (vp.view === 'camera') vp.setView('persp', false); vp.cameraFromView(o); ed.autoKey([o], before); ed.commit('camview'); this.app.emitTutorial('camview'); ed.emit('transform'); vp.needsRender = true; } }, ic('focus'), t('insp.camFromView'))));
     sec.append(h('button', { class: 'btn sm full', style: { marginTop: '8px' }, 'data-tip': t('tip.campath'), onclick: () => this.app.cmd('campath') }, ic('path'), t('path.button')));
+    // camera cuts: several cameras in one film
+    const cuts = (ed.render.cuts || []).filter(k => ed.find(k.id));
+    sec.append(h('button', { class: 'btn sm full', style: { marginTop: '6px' }, 'data-cut': '1', 'data-tip': t('tip.cut'), onclick: () => { ed.setCut(ed.anim.frame, o); ed.commit('cut'); this.app.emitTutorial('cut'); this.build(); vp.needsRender = true; } }, ic('film'), t('cut.here')));
+    if (cuts.length) {
+      const list = h('div', { class: 'cutlist' });
+      for (const k of cuts) {
+        const c = ed.find(k.id);
+        list.append(h('div', { class: 'keybar' }, h('span', { class: 'grow', style: { cursor: 'pointer' }, onclick: () => ed.setFrame(k.f) }, t('cut.from', { f: k.f, n: c.name })),
+          h('button', { class: 'ibtn sm', 'data-tip': t('cmd.delete'), onclick: () => { ed.setCut(k.f, null); ed.commit('cut'); this.build(); vp.needsRender = true; } }, ic('trash'))));
+      }
+      sec.append(h('div', { class: 'note' }, t('cut.hint')), list);
+    }
     const foc = row(t('insp.focus'), numField({ value: s.cam.focus, axis: 'd', label: '◎', min: 0.1, step: 0.25, prec: 2, onChange: (v, f) => ch(() => { s.cam.focus = v; }, f) }));
     foc.classList.add('pro');
     sec.append(foc, h('div', { class: 'note pro' }, t('insp.focusHint')));

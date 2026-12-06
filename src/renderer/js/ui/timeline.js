@@ -44,6 +44,7 @@ export class Timeline {
       h('div', { class: 'sep' }), this.timeEl, this.frameF,
       h('div', { class: 'sep' }), this.autoBtn, keyBtn,
       h('button', { class: 'btn sm', 'data-tl': 'campath', 'data-tip': t('tip.campath'), onclick: () => app.cmd('campath') }, ic('path'), t('path.button')),
+      h('button', { class: 'btn sm', 'data-tl': 'motion', 'data-tip': t('tip.motion'), onclick: () => app.cmd('motion') }, ic('car'), t('mo.button')),
       h('div', { class: 'grow' }),
       h('label', {}, t('tl.range')), this.startF, this.endF, this.durEl, this.fpsSel,
       iconBtn('focus', t('tl.fit'), () => this.fit()));

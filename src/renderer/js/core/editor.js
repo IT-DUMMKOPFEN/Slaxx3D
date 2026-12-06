@@ -56,10 +56,27 @@ export class Editor extends EventTarget {
   parentOf(o) { return o.parent && o.parent !== this.root && isS3D(o.parent) ? o.parent : null; }
   isAncestor(a, b) { let p = b.parent; while (p) { if (p === a) return true; p = p.parent; } return false; }
   cameras() { return this.objects().filter(o => o.userData.s3d.type === 'camera'); }
-  activeCamera() {
+  activeCamera(frame = this.anim.frame) {
+    // camera cuts: from frame f on, camera id is the one that films
+    const cuts = this.render.cuts;
+    if (cuts && cuts.length) {
+      let best = null;
+      for (const k of cuts) if (k.f <= frame && (!best || k.f >= best.f)) best = k;
+      const cc = best && this.find(best.id);
+      if (cc && cc.userData.s3d.type === 'camera') return cc;
+    }
     let c = this.render.camera ? this.find(this.render.camera) : null;
     if (!c || c.userData.s3d.type !== 'camera') c = this.cameras()[0] || null;
     return c;
+  }
+  /** camera cut: from frame f on, film with camera cam (null removes the cut at f) */
+  setCut(f, cam) {
+    const cuts = (this.render.cuts || []).filter(k => k.f !== f && this.find(k.id));
+    if (cam) cuts.push({ f, id: cam.userData.s3d.id });
+    cuts.sort((a, b) => a.f - b.f);
+    this.render.cuts = cuts;
+    if (cam && !this.render.camera) this.render.camera = cam.userData.s3d.id;
+    this.emit('keys');
   }
   sunLights() { return this.objects().filter(o => o.userData.s3d.type === 'sun'); }
 

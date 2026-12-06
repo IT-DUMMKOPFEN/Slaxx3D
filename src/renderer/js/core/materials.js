@@ -115,12 +115,69 @@ export const PROCEDURAL = {
   metal(ctx, s) {
     const r = rnd(4); ctx.fillStyle = '#9aa1aa'; ctx.fillRect(0, 0, s, s);
     for (let i = 0; i < 1400; i++) { const y = r() * s; ctx.fillStyle = `rgba(255,255,255,${r() * 0.12})`; ctx.fillRect(0, y, s, 1); ctx.fillStyle = `rgba(0,0,0,${r() * 0.1})`; ctx.fillRect(0, r() * s, s, 1); }
+  },
+  asphalt(ctx, s) {
+    const n = noise2(rnd(21), 64), r = rnd(22), img = ctx.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const k = 0.75 + 0.25 * fbm(n, x / s * 64, y / s * 64, 3) + (r() - 0.5) * 0.18;
+      const i = (y * s + x) * 4;
+      img.data[i] = 58 * k; img.data[i + 1] = 60 * k; img.data[i + 2] = 64 * k; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  },
+  moon(ctx, s) {
+    // grey moon dust (regolith) with small craters
+    const n = noise2(rnd(31), 32), r = rnd(32), img = ctx.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const k = 0.55 + 0.45 * fbm(n, x / s * 16, y / s * 16, 6) + (r() - 0.5) * 0.12;
+      const i = (y * s + x) * 4;
+      img.data[i] = 150 * k + 20; img.data[i + 1] = 147 * k + 20; img.data[i + 2] = 142 * k + 20; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    for (let c = 0; c < 70; c++) {
+      const x = r() * s, y = r() * s, rad = s * (0.006 + Math.pow(r(), 3) * 0.05);
+      for (const [dx, dy] of [[0, 0], [s, 0], [-s, 0], [0, s], [0, -s]]) {
+        const g = ctx.createRadialGradient(x + dx - rad * 0.2, y + dy - rad * 0.2, rad * 0.1, x + dx, y + dy, rad);
+        g.addColorStop(0, 'rgba(40,40,40,0.35)'); g.addColorStop(0.8, 'rgba(60,60,60,0.12)'); g.addColorStop(0.92, 'rgba(235,235,230,0.35)'); g.addColorStop(1, 'rgba(235,235,230,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + dx, y + dy, rad, 0, 7); ctx.fill();
+      }
+    }
+  },
+  stars(ctx, s) {
+    // night sky for a big sphere around the scene (material: "texture glows" + double-sided)
+    const r = rnd(41);
+    ctx.fillStyle = '#000003'; ctx.fillRect(0, 0, s, s);
+    for (let k = 0; k < s * 4; k++) {
+      const x = r() * s, y = Math.acos(1 - 2 * r()) / Math.PI * s;
+      const b = Math.pow(r(), 3.5), rad = (0.5 + b * 1.6) * s / 2048;
+      const t = r(), col = t < 0.15 ? '255,214,175' : t < 0.3 ? '185,205,255' : '255,255,255';
+      ctx.fillStyle = `rgba(${col},${0.35 + b * 0.65})`;
+      ctx.beginPath(); ctx.arc(x, y, Math.max(0.6, rad), 0, 7); ctx.fill();
+    }
+  },
+  earth(ctx, s) {
+    // a little blue planet: oceans, continents, ice caps and clouds (equirectangular, for a sphere)
+    const n = noise2(rnd(51), 8), c = noise2(rnd(52), 12), img = ctx.createImageData(s, s);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+      const u = x / s, v = y / s, lat = Math.abs(v - 0.5) * 2;
+      const land = fbm(n, u * 8, v * 8, 6) - 0.08 * Math.cos(u * Math.PI * 2);
+      const cl = fbm(c, u * 12 + fbm(n, u * 8, v * 8, 3) * 3, v * 12, 5);
+      let R, G, B;
+      if (lat > 0.86 + fbm(n, u * 16, 2, 3) * 0.08) { R = 235; G = 240; B = 245; }
+      else if (land > 0.52) { const d = Math.min(1, (land - 0.52) * 4), dry = lat < 0.35 ? 0.6 : 0.15; R = 70 + 110 * dry * d + 20; G = 105 + 40 * (1 - dry) - 20 * d; B = 50 + 20 * dry; }
+      else { const d = Math.min(1, (0.52 - land) * 5); R = 18 + 20 * (1 - d); G = 60 + 50 * (1 - d); B = 130 + 40 * (1 - d); }
+      const w = Math.max(0, Math.min(1, (cl - 0.5) * 3.2));
+      const i = (y * s + x) * 4;
+      img.data[i] = R + (250 - R) * w; img.data[i + 1] = G + (252 - G) * w; img.data[i + 2] = B + (255 - B) * w; img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
   }
 };
+const PROC_SIZE = { stars: 2048, earth: 1024 };
 
 export function proceduralDataURL(name) {
-  const c = canvas(512);
-  PROCEDURAL[name](c.getContext('2d'), 512);
+  const sz = PROC_SIZE[name] || 512, c = canvas(sz);
+  PROCEDURAL[name](c.getContext('2d'), sz);
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -186,7 +243,7 @@ export function applyMaterial(mesh, m, assets) {
         // one shared image source per texture asset: uploaded once to the GPU,
         // and the path tracer sees one texture instead of hundreds of copies
         let src = sharedSources.get(img);
-        if (!src) { src = new THREE.Source(img); sharedSources.set(img, src); }
+        if (!src) { src = new (THREE.TextureSource || THREE.Source)(img); sharedSources.set(img, src); }
         tex.source = src; tex.needsUpdate = true;
         mat.needsUpdate = true;
         if (mesh.userData.onTexture) mesh.userData.onTexture();

@@ -5,7 +5,12 @@
 import * as THREE from 'three';
 import { h, ic, iconBtn, toast } from './dom.js';
 import { t, getLang } from '../i18n.js';
-import { MESH_TYPES, isS3D } from '../core/objects.js';
+import { MESH_TYPES, LIGHT_TYPES, isS3D, newId, deserializeObject } from '../core/objects.js';
+import { importModelURL } from '../core/io.js';
+import { proceduralDataURL } from '../core/materials.js';
+import { applyMotion } from '../core/motion.js';
+import { setKey, captureObject } from '../core/animation.js';
+import { ROCK_PRESETS } from '../core/geometry.js';
 import { applyPath } from '../core/campaths.js';
 import { imageDialog } from './exportdlg.js';
 import { cameraPathDialog } from './campathdlg.js';
@@ -582,10 +587,714 @@ function jugglerSteps() {
   ];
 }
 
+/* ================= shared helpers for the scene tutorials ================= */
+const DEGR = Math.PI / 180;
+const libCache = { tex: null, geo: null, data: {} };
+/** library model (cached per scene), scaled and placed – like "Library" → click, but in code */
+async function libObj(app, file, name, pos, scale = 1, rotY = 0, parent = null) {
+  const ed = app.editor;
+  if (libCache.tex !== ed.assets.textures || libCache.geo !== ed.assets.geometries) Object.assign(libCache, { tex: ed.assets.textures, geo: ed.assets.geometries, data: {} });
+  if (!libCache.data[file]) libCache.data[file] = await importModelURL('library/' + file, name, ed);
+  const d = JSON.parse(JSON.stringify(libCache.data[file]));
+  const remap = (x) => { x.id = newId(); (x.children || []).forEach(remap); };
+  remap(d);
+  d.name = ed.uniqueName(name);
+  const o = deserializeObject(d, ed.assets);
+  o.position.set(...pos); o.rotation.set(0, rotY * DEGR, 0); o.scale.setScalar(scale);
+  ed.add(o, parent);
+  return o;
+}
+const procCache = {};
+function procTex(app, n) { if (!procCache[n]) procCache[n] = proceduralDataURL(n); return app.editor.addTexture('proc:' + n, procCache[n]); }
+const texName = (app, o) => { const m = o.userData.s3d.mat; const a = m && m.map && app.editor.assets.textures[m.map]; return a ? a.name : ''; };
+const named = (app, re) => objs(app).filter(o => re.test(o.name || '') && (o.parent === app.editor.root || !re.test(o.parent.name || '')));
+function floorPlane(app, minW) { return byType(app, 'plane').filter(o => P(o).w * sc(o).x >= minW).sort((a, b) => P(b).w * sc(b).x - P(a).w * sc(a).x)[0] || null; }
+function bigFloor(app, w, d, mat, pos = [0, 0, 0]) {
+  const ed = app.editor;
+  let f = floorPlane(app, 1);
+  if (!f) f = mk(app, 'plane', L('Boden', 'Floor'), { w, d }, mat, pos);
+  Object.assign(f.userData.s3d.params, { w, d });
+  Object.assign(f.userData.s3d.mat, mat);
+  f.position.set(...pos); f.scale.set(1, 1, 1);
+  ed.updateObj(f, { geometry: true });
+  return f;
+}
+function keyAt(o, f, e = 'linear') { setKey(o.userData.s3d.keys, f, captureObject(o), e); }
+function boxOf(o) { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o); }
+
+/* ================= tutorial 4: police chase on an oval track ================= */
+const ROAD = { ox: 44, oz: 28, ix: 36, iz: 20 }, LANE = { rx: 42, rz: 26 };
+const inEll = (p, rx, rz) => (p.x / rx) ** 2 + (p.z / rz) ** 2 < 1;
+function chaseGround(app) { const f = floorPlane(app, 100); return f && /proc:grass/.test(texName(app, f)) ? f : f && f.userData.s3d.mat.color && new THREE.Color(f.userData.s3d.mat.color).getHSL({}).h > 0.17 && new THREE.Color(f.userData.s3d.mat.color).getHSL({}).h < 0.45 ? f : null; }
+function road(app) { return byType(app, 'mesh').find(o => { const b = boxOf(o), s = b.getSize(new THREE.Vector3()); return s.x >= 70 && s.z >= 40 && s.y < 1.5; }) || null; }
+function houses(app) { return named(app, /geb[äa]ude|building/i).filter(o => sc(o).x >= 2.5 && inEll(wp(o), ROAD.ix, ROAD.iz)); }
+function trees(app) { return named(app, /b[äa]ume|trees/i).filter(o => sc(o).x >= 2.5 && !inEll(wp(o), ROAD.ox, ROAD.oz)); }
+function carObj(app) { return named(app, /limousine|sedan|fluchtauto|getaway/i).find(o => o.userData.s3d.motion && !o.userData.s3d.motion.follow && o.userData.s3d.keys.length >= 10) || null; }
+function carAny(app) { return named(app, /limousine|sedan|fluchtauto|getaway/i)[0] || null; }
+function policeObj(app) { return named(app, /polizei|police/i).find(o => !/licht|light|blaulicht|siren/i.test(o.name)) || null; }
+function chasing(app) { const p = policeObj(app), c = carObj(app); return !!p && !!c && !!p.userData.s3d.motion && p.userData.s3d.motion.follow === c.userData.s3d.id && p.userData.s3d.keys.length >= 10; }
+function sirenOn(app) {
+  const p = policeObj(app); if (!p) return false;
+  let ok = false;
+  p.traverse(c => { if (c !== p && c.userData.s3d && c.userData.s3d.keys.length >= 4 && ((c.userData.s3d.mat && c.userData.s3d.mat.glow >= 0.5) || LIGHT_TYPES.has(c.userData.s3d.type))) ok = true; });
+  return ok;
+}
+
+function chaseGroundNow(app) {
+  const ed = app.editor;
+  bigFloor(app, 170, 120, { color: '#ffffff', rough: 0.95, map: procTex(app, 'grass'), repeat: [24, 17] });
+  Object.assign(ed.world.bg, { mode: 'sky' }); Object.assign(ed.world.sky, { elev: 38, azim: 210, clouds: 0.35, linkSun: true });
+  ed.applyWorld(); ed.emit('world');
+}
+function buildRoad(app) {
+  const ed = app.editor;
+  if (!chaseGround(app)) chaseGroundNow(app);
+  if (road(app)) return road(app);
+  const asphalt = { color: '#ffffff', rough: 0.85, map: procTex(app, 'asphalt'), repeat: [40, 25] };
+  const outer = mk(app, 'cylinder', L('Straße', 'Road'), { rt: 1, rb: 1, h: 0.1, seg: 128 }, asphalt, [0, 0.05, 0]);
+  outer.scale.set(ROAD.ox, 1, ROAD.oz);
+  const inner = mk(app, 'cylinder', L('Innenfläche', 'Inner area'), { rt: 1, rb: 1, h: 0.4, seg: 128 }, { color: '#888888' }, [0, 0.05, 0]);
+  inner.scale.set(ROAD.ix, 1, ROAD.iz);
+  ed.updateObj(outer); ed.updateObj(inner);
+  ed.select([inner, outer]);           // the last one selected stays: road minus inner area
+  app.boolean('subtract');
+  // bonus: a white center line (a thin ring, no boolean needed)
+  const line = mk(app, 'disc', L('Mittellinie', 'Center line'), { ri: 0.9925, ro: 1.0075, seg: 160 }, { color: '#f4f4f0', rough: 0.6, emissive: '#ffffff', glow: 0.15 }, [0, 0.105, 0]);
+  line.scale.set(40, 1, 24); line.userData.s3d.cast = false; ed.updateObj(line);
+  return road(app);
+}
+async function buildHouses(app) {
+  if (houses(app).length >= 4) return;
+  const kinds = 'ABCDEFGHADEB', spots = [];
+  for (const z of [9, -9]) for (const x of [-18, -9, 0, 9, 18]) spots.push([x, z, z > 0 ? 0 : 180]);
+  spots.push([29, 0, 90], [-29, 0, -90]);           // one at each end, facing the curve
+  for (let i = 0; i < spots.length; i++) {
+    const [x, z, r] = spots[i], k = kinds[i];
+    await libObj(app, 'city/building_' + k + '.gltf', L('Gebäude ', 'Building ') + k, [x, 0, z], 4.5, r);
+  }
+}
+async function buildTrees(app) {
+  if (trees(app).length >= 6) return;
+  const ring = (rx, rz, step, kind, s0) => {
+    const pts = [], N = 720; let acc = 0, prev = null;
+    for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2, p = { x: Math.sin(a) * rx, z: Math.cos(a) * rz }; if (prev) acc += Math.hypot(p.x - prev.x, p.z - prev.z); if (!pts.length || acc >= step) { pts.push(p); acc = 0; } prev = p; }
+    return pts.map((p, j) => [p, kind, s0, (j * 73) % 360]);
+  };
+  const list = ring(52, 36, 11, 'grass-trees', 6).concat(ring(66, 48, 17, 'grass-trees-tall', 7));
+  for (const [p, kind, s, r] of list) if (Math.abs(p.x) < 82 && Math.abs(p.z) < 57) await libObj(app, 'kcity/' + kind + '.glb', L('Gras Bäume', 'Grass trees'), [p.x, 0, p.z], s, r);
+}
+async function buildCar(app) {
+  const ed = app.editor;
+  if (carObj(app)) return carObj(app);
+  if (!road(app)) buildRoad(app);
+  const car = carAny(app) || await libObj(app, 'city/car_sedan.gltf', L('Auto Limousine', 'Car sedan'), [0, 0.1, LANE.rz], 4.5);
+  car.scale.setScalar(4.5); car.position.y = 0.1;
+  applyMotion(ed, car, { shape: 'oval', cx: 0, cz: 0, rx: LANE.rx, rz: LANE.rz, speed: 75, dir: 1, phase: 0, start: 0, end: ed.anim.end, cy: 0.1 });
+  return car;
+}
+async function buildPolice(app) {
+  const ed = app.editor;
+  const car = await buildCar(app);
+  const pol = policeObj(app) || await libObj(app, 'city/car_police.gltf', L('Auto Polizei', 'Car police'), [0, 0.1, LANE.rz], 4.5);
+  pol.scale.setScalar(4.5);
+  if (!chasing(app)) applyMotion(ed, pol, { follow: { id: car.userData.s3d.id, gapStart: 2.5, gapEnd: 0.7 }, start: 0, end: car.userData.s3d.motion.end, cy: 0.1 });
+  return pol;
+}
+async function buildSiren(app) {
+  const ed = app.editor;
+  const pol = await buildPolice(app);
+  if (sirenOn(app)) return;
+  // the light bar sits on the roof – positions in the car's own (unscaled) units
+  const blue = mk(app, 'sphere', L('Blaulicht', 'Blue light'), { r: 0.032, seg: 20, rings: 14 }, { color: '#2f6bff', emissive: '#2f6bff', glow: 4 }, [0, 0, 0]);
+  const red = mk(app, 'sphere', L('Rotlicht', 'Red light'), { r: 0.032, seg: 20, rings: 14 }, { color: '#ff2b3a', emissive: '#ff2b3a', glow: 4 }, [0, 0, 0]);
+  const lamp = ed.create('point', { name: L('Blaulicht-Schein', 'Siren glow'), light: { color: '#3d6dff', intensity: 0, range: 30, shadow: false, soft: 1 } });
+  ed.add(lamp);
+  for (const [o, x] of [[blue, 0.07], [red, -0.07], [lamp, 0]]) { ed.setParent(o, pol); o.position.set(x, 0.43, -0.02); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.userData.s3d.cast = false; ed.updateObj(o); }
+  const end = ed.anim.end;
+  for (let f = 0; f <= end; f += 5) {
+    const on = (f / 5) % 2 === 0;
+    blue.visible = on; red.visible = !on; lamp.userData.s3d.light.intensity = on ? 900 : 0; ed.updateObj(lamp);
+    for (const o of [blue, red, lamp]) keyAt(o, f, 'step');
+  }
+  ed.setFrame(ed.anim.frame, { force: true });
+}
+async function chaseCam(app) {
+  const ed = app.editor;
+  const car = await buildCar(app);
+  const pol = await buildPolice(app);
+  let cam = ed.activeCamera();
+  if (!cam) { cam = ed.create('camera', { name: L('Kamera', 'Camera') }); ed.add(cam); }
+  cam.userData.s3d.keys = [];
+  cam.position.y = 4;
+  Object.assign(cam.userData.s3d.cam, { fov: 40, far: 3000 }); ed.updateObj(cam);
+  cam.userData.s3d.look = pol.userData.s3d.id;
+  applyMotion(ed, cam, { follow: { id: car.userData.s3d.id, gapStart: 3.25, gapEnd: 1.45 }, start: 0, end: car.userData.s3d.motion.end, cy: 4, face: false });
+  ed.render.camera = cam.userData.s3d.id;
+  ed.setFrame(0, { force: true });
+}
+function chaseCamOk(app) { const c = app.editor.activeCamera(), car = carObj(app), pol = policeObj(app); return !!c && !!car && !!pol && [car, pol].some(o => c.userData.s3d.look === o.userData.s3d.id) && !!c.userData.s3d.motion && c.userData.s3d.keys.length >= 10; }
+
+function chaseSteps() {
+  const de = getLang() === 'de';
+  return [
+    { id: 'intro', icon: 'car',
+      title: de ? 'Verfolgungsjagd im Oval' : 'Police chase on the oval',
+      text: de ? 'Du baust eine <b>ovale Rennstrecke</b> mitten in der Stadt: innen <b>Häuser</b>, außen <b>Wiese mit Bäumen</b>. Ein Auto rast über die Straße – und ein <b>Polizeiauto mit Blaulicht</b> holt Runde um Runde auf. Die Kamera fährt hinterher.<br>Neu dabei: die <b>Bewegungsbahn</b> – damit fahren Objekte ganz ohne Keyframe-Gefummel. Die Szene ist <b>20 Sekunden</b> lang.'
+        : 'You build an <b>oval race track</b> in the middle of town: <b>houses</b> inside, <b>meadow with trees</b> outside. A car races along the road – and a <b>police car with flashing lights</b> catches up lap after lap. The camera drives behind.<br>New: the <b>motion path</b> – objects drive without fiddling with keyframes. The scene is <b>20 seconds</b> long.',
+      startLabel: de ? 'Los geht’s – neue Szene' : 'Let’s go – new scene',
+      start: async (app) => { if (!(await app.tutorialScene())) return; app.editor.anim.end = app.editor.anim.fps * 20; app.timeline.fit(); } },
+    { id: 'ground', icon: 'plane', target: '#inspectorPanel',
+      title: de ? '1. Eine große Wiese' : '1. A big meadow',
+      text: de ? 'Wähle den <b>Boden</b> und mach ihn riesig: <b>Breite 170</b>, <b>Tiefe 120</b> (Meter). Im <b>Material</b> die Textur <b>Gras</b> nehmen und <b>Wiederholen</b> auf etwa <b>24 × 17</b> stellen. Unter <b>Welt</b> kannst du noch <b>Himmel</b> wählen.'
+        : 'Select the <b>Floor</b> and make it huge: <b>width 170</b>, <b>depth 120</b> (metres). In the <b>Material</b> choose the <b>Grass</b> texture and set <b>Repeat</b> to about <b>24 × 17</b>. Under <b>World</b> you can also pick <b>Sky</b>.',
+      check: (app) => !!chaseGround(app), show: (app) => chaseGroundNow(app) },
+    { id: 'road', icon: 'subtract', target: '[data-add="cylinder"]',
+      title: de ? '2. Die ovale Straße' : '2. The oval road',
+      text: de ? 'Die Straße entsteht aus zwei Zylindern:<ul><li><b>Zylinder 1</b>: Radius 1, Höhe 0,1, Y 0,05, <b>Skalierung X 44 · Z 28</b> – das ist der Außenrand.</li><li><b>Zylinder 2</b>: Radius 1, Höhe 0,4, <b>Skalierung X 36 · Z 20</b> – die Innenfläche.</li></ul>Klicke zuerst Zylinder 2 an, dann mit <kbd>Strg</kbd> Zylinder 1 und wähle <b>Kombinieren → Abziehen</b>. Übrig bleibt ein 8 m breiter Ring. Gib ihm die Textur <b>Asphalt</b>.'
+        : 'The road is made from two cylinders:<ul><li><b>Cylinder 1</b>: radius 1, height 0.1, Y 0.05, <b>scale X 44 · Z 28</b> – the outer edge.</li><li><b>Cylinder 2</b>: radius 1, height 0.4, <b>scale X 36 · Z 20</b> – the inner area.</li></ul>Click cylinder 2 first, then cylinder 1 with <kbd>Ctrl</kbd>, and choose <b>Combine → Subtract</b>. What’s left is an 8 m wide ring. Give it the <b>Asphalt</b> texture.',
+      check: (app) => !!road(app), show: (app) => { buildRoad(app); app.viewport.frameObjects && app.viewport.frameObjects([road(app)]); } },
+    { id: 'houses', icon: 'layers', target: '[data-add="layers"]',
+      title: de ? '3. Häuser in die Mitte' : '3. Houses in the middle',
+      text: de ? 'Öffne die <b>Bibliothek</b> → <b>City Builder Bits</b> und hol dir <b>Gebäude A</b>, <b>B</b>, <b>C</b> … Die Modelle sind klein wie Spielzeug: Stelle die <b>Skalierung auf 4,5</b>. Verteile mindestens <b>4 Häuser</b> in der Innenfläche, z. B. zwei Reihen auf <b>X −18, −9, 0, 9, 18</b> und <b>Z ±9</b> – dazwischen bleibt eine Gasse. Die hintere Reihe drehst du um 180°, damit alle Häuser zur Straße schauen. Zwei weitere passen an die Enden (X ±29, um 90° gedreht).'
+        : 'Open the <b>Library</b> → <b>City Builder Bits</b> and get <b>Building A</b>, <b>B</b>, <b>C</b> … The models are small like toys: set the <b>scale to 4.5</b>. Place at least <b>4 houses</b> in the inner area, e.g. two rows at <b>X −18, −9, 0, 9, 18</b> and <b>Z ±9</b> – leaving a lane in between. Turn the back row by 180° so all houses face the road. Two more fit at the ends (X ±29, turned by 90°).',
+      check: (app) => houses(app).length >= 4, show: (app) => buildHouses(app) },
+    { id: 'trees', icon: 'layers', target: '[data-add="layers"]',
+      title: de ? '4. Bäume rund herum' : '4. Trees all around',
+      text: de ? 'In der Bibliothek unter <b>City Kit</b> gibt es <b>Gras Bäume</b>. Skalierung <b>6</b> – und dann mindestens <b>6 Stück</b> außen um die Straße herum verteilen (mit <kbd>Strg</kbd>+<kbd>D</kbd> geht das schnell). Ein bisschen drehen, dann sieht es natürlicher aus.'
+        : 'In the library under <b>City Kit</b> you find <b>Grass trees</b>. Scale <b>6</b> – then put at least <b>6 of them</b> outside around the road (quick with <kbd>Ctrl</kbd>+<kbd>D</kbd>). Turn them a little so it looks more natural.',
+      check: (app) => trees(app).length >= 6, show: (app) => buildTrees(app) },
+    { id: 'car', icon: 'car', target: '[data-tl="motion"]',
+      title: de ? '5. Das Fluchtauto fährt' : '5. The getaway car drives',
+      text: de ? 'Hol dir aus der Bibliothek <b>Auto Limousine</b> (Skalierung 4,5, Y 0,1). Lass es ausgewählt und klicke unten auf <b>Bewegungsbahn…</b>:<ul><li>Bahn <b>Oval</b>, Mitte <b>0 / 0</b></li><li>Halbachsen <b>X 42 · Z 26</b> – das ist die äußere Fahrspur</li><li>Tempo <b>75 km/h</b>, Dauer <b>20 s</b></li></ul>Dann <b>„Losfahren“</b> und mit <kbd>Leertaste</kbd> abspielen. Das Auto dreht sich in den Kurven von selbst!'
+        : 'Get <b>Car sedan</b> from the library (scale 4.5, Y 0.1). Keep it selected and click <b>Motion path…</b> at the bottom:<ul><li>Path <b>Oval</b>, center <b>0 / 0</b></li><li>Half axes <b>X 42 · Z 26</b> – that’s the outer lane</li><li>Speed <b>75 km/h</b>, duration <b>20 s</b></li></ul>Then <b>“Drive”</b> and press <kbd>Space</kbd>. The car turns into the curves by itself!',
+      check: (app) => !!carObj(app), show: async (app) => { await buildCar(app); app.timeline.fit(); } },
+    { id: 'police', icon: 'car', target: '[data-tl="motion"]',
+      title: de ? '6. Die Polizei nimmt die Verfolgung auf' : '6. The police give chase',
+      text: de ? 'Jetzt <b>Auto Polizei</b> aus der Bibliothek (Skalierung 4,5, Y 0,1). Wieder <b>Bewegungsbahn…</b>, diesmal die Karte <b>Verfolgen</b>: verfolgt wird die <b>Limousine</b>, <b>Abstand am Anfang 2,5 s</b>, <b>am Ende 0,7 s</b>. Weil der Abstand schrumpft, kommt die Polizei Runde für Runde näher.'
+        : 'Now <b>Car police</b> from the library (scale 4.5, Y 0.1). Again <b>Motion path…</b>, this time the <b>Chase</b> card: it chases the <b>sedan</b>, <b>gap at the start 2.5 s</b>, <b>at the end 0.7 s</b>. Because the gap shrinks, the police come closer lap after lap.',
+      check: (app) => chasing(app), show: (app) => buildPolice(app) },
+    { id: 'siren', icon: 'bulb', target: '#timelinePanel',
+      title: de ? '7. Blaulicht!' : '7. Flashing lights!',
+      text: de ? 'Zwei kleine <b>Kugeln</b> (Radius 0,032) auf dem Dach – eine <b>blau</b>, eine <b>rot</b>, mit <b>Leuchten</b> ganz hoch. Ziehe sie in der <b>Szene</b> auf das Polizeiauto, dann fahren sie mit. Das Blinken sind <b>Keyframes</b>: Bild 0 blau sichtbar + Key, Bild 5 blau unsichtbar + Key, Bild 10 wieder sichtbar … Weil das bei 20 Sekunden viele Keys sind, darfst du hier ruhig <b>„Zeig’s mir“</b> nehmen – dann blinkt es die ganze Zeit, mit einem blauen Lichtschein dazu.'
+        : 'Two small <b>spheres</b> (radius 0.032) on the roof – one <b>blue</b>, one <b>red</b>, with <b>Glow</b> all the way up. Drag them onto the police car in the <b>Scene</b> tree, then they ride along. The flashing is <b>keyframes</b>: frame 0 blue visible + key, frame 5 blue hidden + key, frame 10 visible again … Since that’s a lot of keys for 20 seconds, feel free to use <b>“Show me”</b> here – then it flashes the whole time, with a blue light glow.',
+      check: (app) => sirenOn(app), show: (app) => buildSiren(app) },
+    { id: 'camera', icon: 'camera', target: '[data-tl="motion"]',
+      title: de ? '8. Die Kamera fährt hinterher' : '8. The camera follows',
+      text: de ? 'Wähle die <b>Kamera</b>, stelle <b>Y auf 4</b> und im Inspektor unter <b>Ausrichten auf</b> als <b>Ziel</b> das <b>Polizeiauto</b> – so schaut sie immer auf die Verfolger. Dann <b>Bewegungsbahn…</b> → <b>Verfolgen</b>: Limousine, Abstand <b>3,25 s</b> am Anfang und <b>1,45 s</b> am Ende – das ist immer ¾ Sekunde hinter der Polizei. „In Fahrtrichtung“ kannst du ausschalten. Mit <kbd>0</kbd> schaust du durch die Kamera.'
+        : 'Select the <b>Camera</b>, set <b>Y to 4</b> and in the inspector under <b>Look at</b> pick the <b>police car</b> as <b>Target</b> – so it always looks at the chasers. Then <b>Motion path…</b> → <b>Chase</b>: sedan, gap <b>3.25 s</b> at the start and <b>1.45 s</b> at the end – that’s always ¾ of a second behind the police. You can turn off “Face forward”. Press <kbd>0</kbd> to look through the camera.',
+      check: (app) => chaseCamOk(app), show: async (app) => { await chaseCam(app); app.viewport.setView('camera'); app.timeline.play(); } },
+    { id: 'done', icon: 'heart',
+      title: de ? 'Tatütata! 🚓' : 'Nee-naw! 🚓',
+      text: de ? 'Deine Verfolgungsjagd ist fertig. Ideen:<ul><li><b>Rendern → Film (MP4)</b> – am besten in <b>21:9</b>, das sieht nach Kino aus.</li><li>Mit der <b>Bewegungsbahn</b> weitere Autos in die Gegenrichtung schicken (Richtung „im Uhrzeigersinn“, Halbachsen 38 / 22).</li><li>Unter <b>Welt</b> die Sonne tief stellen – Verfolgungsjagd im Abendrot!</li></ul>'
+        : 'Your police chase is done. Ideas:<ul><li><b>Render → Film (MP4)</b> – best in <b>21:9</b>, that looks like cinema.</li><li>Send more cars the other way with the <b>motion path</b> (direction “clockwise”, half axes 38 / 22).</li><li>Put the sun low under <b>World</b> – a chase at sunset!</li></ul>' }
+  ];
+}
+
+/* ================= tutorial 5: a moon base (a still picture, no animation) ================= */
+const MOON_GREY = { color: '#ffffff', rough: 0.97 };
+function moonGround(app) { const f = floorPlane(app, 100); return f && /proc:moon/.test(texName(app, f)) ? f : null; }
+function craters(app) { return byType(app, 'torus').filter(o => { const s = sc(o); return P(o).r * s.x >= 2 && s.y < s.x * 0.6; }); }
+function boulders(app) { return byType(app, 'rock').filter(o => P(o).r * sc(o).x >= 0.3); }
+function baseParts(app) { return named(app, /basismodul|basemodule|landeplatz|landingpad|lander|solar|bohr|drill/i).filter(o => sc(o).x >= 2); }
+function rovers(app) { return named(app, /raumtransporter|spacetruck|mondauto|moon ?car|rover/i).filter(o => sc(o).x >= 2); }
+function starSphere(app) { return byType(app, 'sphere').find(o => P(o).r * sc(o).x >= 100 && /proc:stars/.test(texName(app, o))) || null; }
+function earthObj(app) { return byType(app, 'sphere').find(o => /proc:earth/.test(texName(app, o))) || null; }
+function darkSky(app) { const w = app.editor.world; return (w.bg.mode === 'color' && new THREE.Color(w.bg.color).getHSL({}).l < 0.08) || (w.bg.mode === 'gradient' && new THREE.Color(w.bg.top).getHSL({}).l < 0.08); }
+function lowSun(app) {
+  const sun = app.editor.sunLights()[0]; if (!sun) return false;
+  sun.updateMatrixWorld(true);
+  const d = new THREE.Vector3(0, 0, -1).transformDirection(sun.matrixWorld);   // light direction
+  const elev = Math.asin(Math.max(-1, Math.min(1, -d.y))) / DEGR;
+  return sun.userData.s3d.light.intensity >= 3 && elev > 3 && elev < 30;
+}
+function earthInView(app) {
+  const cam = app.editor.activeCamera(), e = earthObj(app);
+  if (!cam || !e) return false;
+  cam.updateMatrixWorld(true);
+  const c = cam.clone(); c.aspect = 16 / 9; c.updateProjectionMatrix(); c.updateMatrixWorld(true);
+  const p = wp(e).project(c);
+  return Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.9 && p.z < 1 && wp(cam).y < 15;
+}
+
+function moonGroundNow(app) {
+  const ed = app.editor;
+  bigFloor(app, 400, 400, Object.assign({ map: procTex(app, 'moon'), repeat: [40, 40] }, MOON_GREY));
+  ed.select([floorPlane(app, 100)]);
+}
+function buildCraters(app) {
+  if (!moonGround(app)) moonGroundNow(app);
+  if (craters(app).length >= 2) return;
+  const mat = Object.assign({ map: procTex(app, 'moon'), repeat: [6, 1] }, MOON_GREY);
+  for (const [x, z, r] of [[-38, -30, 9], [46, -62, 15], [62, 18, 6], [-66, 34, 11], [14, -105, 20], [-20, 52, 5], [95, -20, 8]]) {
+    const c = mk(app, 'torus', L('Krater', 'Crater'), { r, t: r * 0.22, arc: 360, seg: 64 }, mat, [x, 0, z]);
+    c.scale.set(1, 0.22, 1); app.editor.updateObj(c);
+  }
+}
+function buildBoulders(app) {
+  if (boulders(app).length >= 5) return;
+  const mat = { color: '#8f8b85', rough: 0.95 };
+  const list = [[-14, 10, 1.4], [18, 14, 0.8], [-30, -4, 2.2], [30, -36, 1.1], [-8, 26, 0.6], [40, 6, 1.7], [-48, -18, 1.0], [8, 34, 1.3], [-24, 40, 2.6], [58, -8, 0.7], [-4, -40, 1.6], [26, 46, 0.9]];
+  list.forEach(([x, z, r], i) => {
+    const o = mk(app, 'rock', L('Felsbrocken', 'Boulder'), Object.assign({}, ROCK_PRESETS.boulder, { r, seed: 11 + i * 7 }), mat, [x, r * 0.35, z]);
+    o.rotation.y = i * 1.3; app.editor.updateObj(o);
+  });
+}
+async function buildMoonBase(app) {
+  if (baseParts(app).length >= 3) return;
+  const S = 4;
+  await libObj(app, 'space/basemodule_A.gltf', L('Basismodul A', 'Basemodule A'), [-9, 0, -14], S);
+  await libObj(app, 'space/basemodule_C.gltf', L('Basismodul C', 'Basemodule C'), [0, 0, -14], S);
+  await libObj(app, 'space/basemodule_garage.gltf', L('Basismodul Garage', 'Basemodule garage'), [9.2, 0, -14], S);
+  await libObj(app, 'space/basemodule_D.gltf', L('Basismodul D', 'Basemodule D'), [-9, 0, -23], S);
+  await libObj(app, 'space/basemodule_E.gltf', L('Basismodul E', 'Basemodule E'), [0, 0, -23], S);
+  for (let i = 0; i < 4; i++) await libObj(app, 'space/solarpanel.gltf', L('Solarmodul', 'Solar panel'), [-24 + (i % 2) * 4.5, 0, -24 + Math.floor(i / 2) * 3], S);
+  await libObj(app, 'space/drill_structure.gltf', L('Bohrturm', 'Drill structure'), [21, 0, -26], S);
+  await libObj(app, 'space/cargo_A_stacked.gltf', L('Fracht', 'Cargo'), [17, 0, -9], S, 20);
+  const pad = await libObj(app, 'space/landingpad_large.gltf', L('Landeplatz groß', 'Landingpad large'), [-27, 0, 6], 5);
+  await libObj(app, 'space/lander_A.gltf', L('Lander A', 'Lander A'), [-27, boxOf(pad).max.y, 6], S, 30);
+}
+async function buildRovers(app) {
+  if (rovers(app).length >= 2) return;
+  await libObj(app, 'space/spacetruck.gltf', L('Raumtransporter', 'Spacetruck'), [26, 0, 12], 5, -35);
+  await libObj(app, 'space/spacetruck.gltf', L('Raumtransporter', 'Spacetruck'), [31, 0, 1], 5, 205);
+  await libObj(app, 'space/spacetruck_large.gltf', L('Raumtransporter groß', 'Spacetruck large'), [31, 0, -13], 4, 250);
+}
+function buildMoonSky(app) {
+  const ed = app.editor;
+  Object.assign(ed.world.bg, { mode: 'color', color: '#000000' });
+  ed.world.ambient.intensity = 0.02; ed.world.env.intensity = 0.06; ed.world.fog.mode = 'none';
+  ed.applyWorld(); ed.emit('world');
+  if (!starSphere(app)) {
+    const s = mk(app, 'sphere', L('Sternenkugel', 'Star sphere'), { r: 600, seg: 96, rings: 48 }, { color: '#000000', rough: 1, map: procTex(app, 'stars'), emitMap: true, emissive: '#000000', glow: 1.1, double: true }, [0, 0, 0]);
+    s.userData.s3d.cast = false; s.userData.s3d.recv = false; ed.updateObj(s);
+  }
+  if (!earthObj(app)) {
+    const e = mk(app, 'sphere', L('Erde', 'Earth'), { r: 18, seg: 64, rings: 40 }, { color: '#ffffff', rough: 0.75, map: procTex(app, 'earth'), emissive: '#0a1a33', glow: 0.04 }, [-130, 62, -340]);
+    e.rotation.set(0.2, 2.4, 0.4); e.userData.s3d.cast = false; ed.updateObj(e);
+  }
+}
+function buildMoonSun(app) {
+  const ed = app.editor;
+  let sun = ed.sunLights()[0];
+  if (!sun) { sun = ed.create('sun', { name: L('Sonne', 'Sun') }); ed.add(sun); }
+  Object.assign(sun.userData.s3d.light, { intensity: 4.2, color: '#fffaf0', shadow: true, shadowSize: 70, soft: 0.2 });
+  sun.position.set(150, 34, 60); sun.updateMatrixWorld(true); sun.lookAt(0, 0, -6);
+  ed.updateObj(sun);
+}
+function moonCamera(app) {
+  const ed = app.editor;
+  buildMoonSky(app);
+  let cam = ed.activeCamera();
+  if (!cam) { cam = ed.create('camera', { name: L('Kamera', 'Camera') }); ed.add(cam); }
+  cam.userData.s3d.keys = []; cam.userData.s3d.look = null; cam.userData.s3d.motion = null;
+  Object.assign(cam.userData.s3d.cam, { fov: 40, far: 3000 });
+  cam.position.set(40, 2.6, 46);
+  cam.updateMatrixWorld(true);
+  const yaw = 40 * DEGR, pitch = 4 * DEGR;
+  cam.lookAt(cam.position.x - Math.sin(yaw) * Math.cos(pitch) * 100, cam.position.y + Math.sin(pitch) * 100, cam.position.z - Math.cos(yaw) * Math.cos(pitch) * 100);
+  ed.updateObj(cam);
+  ed.render.camera = cam.userData.s3d.id;
+  app.tutEvents.add('camview');
+}
+
+function moonSteps() {
+  const de = getLang() === 'de';
+  return [
+    { id: 'intro', icon: 'moon',
+      title: de ? 'Die Mondbasis' : 'The moon base',
+      text: de ? 'Diesmal wird es ganz still: eine <b>Mondbasis</b> mit Wohnmodulen, Landeplatz und <b>Mondautos</b>, ringsum Krater und Felsbrocken. Über dem Horizont hängt die <b>Erde</b> im schwarzen Sternenhimmel. Nichts bewegt sich – am Ende renderst du ein <b>Bild</b> wie ein Foto von einer Mondmission.'
+        : 'This time it gets very quiet: a <b>moon base</b> with habitat modules, landing pad and <b>moon cars</b>, craters and boulders all around. Above the horizon hangs the <b>Earth</b> in the black starry sky. Nothing moves – in the end you render an <b>image</b> like a photo from a moon mission.',
+      startLabel: de ? 'Los geht’s – neue Szene' : 'Let’s go – new scene',
+      start: async (app) => app.tutorialScene() },
+    { id: 'ground', icon: 'plane', target: '#inspectorPanel',
+      title: de ? '1. Mondstaub' : '1. Moon dust',
+      text: de ? 'Wähle den <b>Boden</b>: <b>Breite und Tiefe 400</b>. Im <b>Material</b> die Textur <b>Mondstaub</b>, <b>Wiederholen 40</b>, Farbe weiß, <b>Rauheit</b> ganz hoch – der Mond glänzt nicht.'
+        : 'Select the <b>Floor</b>: <b>width and depth 400</b>. In the <b>Material</b> choose the <b>Moon dust</b> texture, <b>Repeat 40</b>, color white, <b>Roughness</b> all the way up – the moon doesn’t shine.',
+      check: (app) => !!moonGround(app), show: (app) => moonGroundNow(app) },
+    { id: 'craters', icon: 'torus', target: '[data-add="torus"]',
+      title: de ? '2. Krater' : '2. Craters',
+      text: de ? 'Ein Krater ist ein flach gedrückter <b>Ring</b>: Ring mit Radius <b>9</b>, Dicke <b>2</b>, dann <b>Skalierung Y 0,22</b> – so wird daraus ein flacher Wall. Gleiche Mondstaub-Textur. Mach mindestens <b>2 Krater</b> in verschiedenen Größen und verteile sie, gern auch weit weg.'
+        : 'A crater is a squashed <b>Torus</b>: torus with radius <b>9</b>, thickness <b>2</b>, then <b>scale Y 0.22</b> – that turns it into a flat rim. Same moon dust texture. Make at least <b>2 craters</b> of different sizes and spread them out, far away is fine too.',
+      check: (app) => craters(app).length >= 2, show: (app) => buildCraters(app) },
+    { id: 'rocks', icon: 'rock', target: '[data-add="rock"]',
+      title: de ? '3. Felsbrocken' : '3. Boulders',
+      text: de ? 'Füge einen <b>Stein</b> hinzu und wähle die Vorlage <b>Felsbrocken</b>, Radius 0,6 bis 2,5. Mit <b>Würfeln</b> bekommt jeder eine neue Form. Mindestens <b>5 Stück</b>, grau und matt, halb im Staub versunken (Y etwas kleiner als der Radius).'
+        : 'Add a <b>Rock</b> and choose the <b>Boulder</b> preset, radius 0.6 to 2.5. <b>Re-roll</b> gives each one a new shape. At least <b>5 of them</b>, grey and matt, half sunk into the dust (Y a bit less than the radius).',
+      check: (app) => boulders(app).length >= 5, show: (app) => buildBoulders(app) },
+    { id: 'base', icon: 'layers', target: '[data-add="layers"]',
+      title: de ? '4. Die Basis' : '4. The base',
+      text: de ? 'Öffne die <b>Bibliothek</b> → <b>Space Base Bits</b>. Hol dir <b>Basismodul A</b>, <b>C</b>, <b>Garage</b>, ein paar <b>Solarmodule</b>, einen <b>Landeplatz</b> mit <b>Lander</b>. Skalierung <b>4</b> – dann ist ein Modul etwa 9 m groß. Setze die Module dicht nebeneinander (9 m Abstand), dann sieht es aus wie ein zusammenhängender Bau. Mindestens <b>3 Teile</b>.'
+        : 'Open the <b>Library</b> → <b>Space Base Bits</b>. Get <b>Basemodule A</b>, <b>C</b>, <b>Garage</b>, a few <b>Solar panels</b>, a <b>Landing pad</b> with a <b>Lander</b>. Scale <b>4</b> – then a module is about 9 m big. Place the modules close together (9 m apart) so it looks like one building. At least <b>3 parts</b>.',
+      check: (app) => baseParts(app).length >= 3, show: (app) => buildMoonBase(app) },
+    { id: 'rovers', icon: 'car', target: '[data-add="layers"]',
+      title: de ? '5. Mondautos' : '5. Moon cars',
+      text: de ? 'In derselben Bibliothek gibt es den <b>Raumtransporter</b> – unser Mondauto. Skalierung <b>5</b>, zwei Stück rechts neben der Garage parken, schräg gedreht. Sie fahren nicht – es ist ja Feierabend auf dem Mond.'
+        : 'In the same library there’s the <b>Spacetruck</b> – our moon car. Scale <b>5</b>, park two of them to the right of the garage, turned at an angle. They don’t drive – it’s closing time on the moon.',
+      check: (app) => rovers(app).length >= 2, show: (app) => buildRovers(app) },
+    { id: 'sky', icon: 'globe', target: '#inspectorPanel',
+      title: de ? '6. Schwarzer Himmel, Sterne und die Erde' : '6. Black sky, stars and the Earth',
+      text: de ? 'Unter <b>Welt</b>: Hintergrund <b>Farbe Schwarz</b>, Grundlicht fast 0 – auf dem Mond gibt es keine Luft, die Licht streut.<ul><li><b>Sternenkugel</b>: Kugel mit Radius <b>600</b>, Textur <b>Sternenhimmel</b>, <b>„Textur leuchtet“</b> an, <b>Beidseitig</b> an, Farbe schwarz.</li><li><b>Erde</b>: Kugel mit Radius <b>18</b> auf <b>X −130 · Y 62 · Z −340</b>, Textur <b>Erde</b>.</li></ul>'
+        : 'Under <b>World</b>: background <b>color black</b>, base light almost 0 – there’s no air on the moon that scatters light.<ul><li><b>Star sphere</b>: sphere with radius <b>600</b>, texture <b>Starry sky</b>, <b>“Texture glows”</b> on, <b>Double-sided</b> on, color black.</li><li><b>Earth</b>: sphere with radius <b>18</b> at <b>X −130 · Y 62 · Z −340</b>, texture <b>Earth</b>.</li></ul>',
+      check: (app) => darkSky(app) && !!starSphere(app) && !!earthObj(app), show: (app) => buildMoonSky(app) },
+    { id: 'sun', icon: 'sun', target: '[data-add="sun"]',
+      title: de ? '7. Harte, tiefe Sonne' : '7. Hard, low sun',
+      text: de ? 'Die Sonne steht <b>tief</b> und ist <b>grell</b>: wähle die <b>Sonne</b>, <b>Stärke 4</b>, fast weiß, <b>Weichheit</b> ganz klein – auf dem Mond sind Schatten pechschwarz und scharf. Setze sie auf etwa <b>X 150 · Y 34 · Z 60</b> und richte sie auf die Basis (flacher als 30°). Dann werfen die Module lange Schatten.'
+        : 'The sun is <b>low</b> and <b>glaring</b>: select the <b>Sun</b>, <b>strength 4</b>, almost white, <b>Softness</b> very small – on the moon shadows are pitch black and sharp. Put it at about <b>X 150 · Y 34 · Z 60</b> and aim it at the base (flatter than 30°). Then the modules cast long shadows.',
+      check: (app) => lowSun(app), show: (app) => buildMoonSun(app) },
+    { id: 'camera', icon: 'camera', target: '[data-view="camera"]',
+      title: de ? '8. Der Blick wie ein Astronaut' : '8. The view of an astronaut',
+      text: de ? 'Stell dich mit der Ansicht wie ein Astronaut auf den Boden: etwa auf <b>X 40 · Y 2,6 · Z 46</b>, Blick zur Basis, ein wenig nach oben – die <b>Erde muss mit ins Bild</b>. Dann die <b>Kamera</b> wählen und <b>„Kamera = Ansicht“</b>. Bildwinkel etwa <b>40°</b>. Die Kamera bekommt <b>keine</b> Kamerafahrt – das wird ein Foto.'
+        : 'Stand on the ground with the view like an astronaut: about <b>X 40 · Y 2.6 · Z 46</b>, looking at the base, a little upwards – the <b>Earth must be in the picture</b>. Then select the <b>Camera</b> and <b>“Camera = view”</b>. Field of view about <b>40°</b>. The camera gets <b>no</b> camera move – this is a photo.',
+      check: (app) => earthInView(app), show: (app) => { moonCamera(app); app.viewport.setView('camera'); } },
+    { id: 'render', icon: 'image', target: '#renderBtn',
+      title: de ? '9. Das Foto' : '9. The photo',
+      text: de ? '<b>Rendern → Bild rendern (PNG)</b>, gern in <b>4K</b> oder <b>21:9</b>. Mit dem <b>Pathtracer</b> werden die Schatten noch echter. Dann <b>„Rendern & speichern“</b>.'
+        : '<b>Render → Render image (PNG)</b>, maybe in <b>4K</b> or <b>21:9</b>. With the <b>Path tracer</b> the shadows look even more real. Then <b>“Render & save”</b>.',
+      check: (app) => app.tutEvents.has('image'), show: (app) => imageDialog(app) },
+    { id: 'done', icon: 'heart',
+      title: de ? 'Grüße vom Mond! 🌗' : 'Greetings from the moon! 🌗',
+      text: de ? 'Deine Mondbasis ist fertig. Ideen:<ul><li>Stelle die Sonne noch tiefer: dann liegt die halbe Basis im Schatten.</li><li>Ein Astronaut? Der Mensch aus dem Tutorial „Laufender Mensch“ in Weiß, mit Glaskugel als Helm.</li><li>Und wenn du doch Bewegung willst: Gib einem Mondauto eine <b>Bewegungsbahn</b> „Hin und her“.</li></ul>'
+        : 'Your moon base is done. Ideas:<ul><li>Put the sun even lower: then half of the base lies in shadow.</li><li>An astronaut? The person from the “Walking person” tutorial in white, with a glass sphere as a helmet.</li><li>And if you want movement after all: give a moon car a <b>motion path</b> “Back and forth”.</li></ul>' }
+  ];
+}
+
+/* ================= tutorial 6: the launch of a Saturn V (modelled after Apollo 11, 16 July 1969) ================= */
+// real sizes in metres: S-IC 42 m, S-II 25 m, S-IVB 18 m, spacecraft + escape tower ~ 25 m, diameter 10.1 m
+const SV = { deck: 13.6, base: 20, ign: 125, lift: 300, end: 1499 };
+const SV_WHITE = { color: '#f2f2ee', rough: 0.55 }, SV_BLACK = { color: '#141416', rough: 0.5 }, SV_SILVER = { color: '#c8ccd2', metal: 0.75, rough: 0.3 };
+const SV_ENGINE = { color: '#3a3836', metal: 0.6, rough: 0.45 }, SV_RED = { color: '#b8321f', rough: 0.6 };
+const cylR = (o) => Math.max(P(o).rt, P(o).rb) * sc(o).x, cylH = (o) => P(o).h * sc(o).y;
+function platform(app) { return byType(app, 'box').find(o => { const p = P(o), s = sc(o); return p.w * s.x >= 30 && p.d * s.z >= 25 && p.h * s.y >= 3 && p.h * s.y <= 12 && wp(o).y > 3 && wp(o).y < 16; }) || null; }
+function padOk(app) { return !!platform(app) && !!floorPlane(app, 500); }
+function sic(app) { return byType(app, 'cylinder').find(o => cylR(o) >= 4.5 && cylR(o) <= 5.6 && cylH(o) >= 35 && cylH(o) <= 48) || null; }
+function bells(app) { return objs(app).filter(o => (o.userData.s3d.type === 'cylinder' || o.userData.s3d.type === 'cone') && (o.userData.s3d.type === 'cone' ? P(o).r : P(o).rb) * sc(o).x >= 1.5 && (o.userData.s3d.type === 'cone' ? P(o).r : P(o).rb) * sc(o).x <= 2.4 && cylH(o) >= 3 && cylH(o) <= 9 && !(o.userData.s3d.mat.glow > 0.3)); }
+function upperStages(app) { return byType(app, 'cylinder').filter(o => { const r = cylR(o), y = wp(o).y; return r >= 3 && r <= 5.6 && cylH(o) >= 8 && y > SV.base + 40 - 0.5 && y < SV.base + 95; }); }
+function capsule(app) { return byType(app, 'cone').find(o => P(o).r * sc(o).x >= 1.2 && P(o).r * sc(o).x <= 2.5 && wp(o).y > 95) || null; }
+function lesTower(app) { return byType(app, 'cylinder').find(o => cylR(o) <= 0.7 && wp(o).y > 100) || null; }
+function rocketGroup(app) {
+  const s = sic(app);
+  let g = s && s.parent;
+  while (g && isS3D(g)) { if (g.userData.s3d.type === 'group' && countMeshes(g) >= 8) { let top = g; while (top.parent && isS3D(top.parent) && top.parent.userData.s3d.type === 'group') top = top.parent; return top; } g = g.parent; }
+  return null;
+}
+const inRocket = (app, o) => { const g = rocketGroup(app); return !!g && (o === g || app.editor.isAncestor(g, o)); };
+function towerObj(app) {
+  return objs(app).find(o => !inRocket(app, o) && ((o.userData.s3d.type === 'group' && countMeshes(o) >= 4) || o.userData.s3d.type === 'box') && (/turm|tower/i.test(o.name || '') || o.userData.s3d.type === 'box') && (() => { const b = boxOf(o); return b.max.y - b.min.y >= 80; })()) || null;
+}
+function skyOk(app) { const w = app.editor.world; return w.bg.mode === 'sky' && w.sky.elev >= 8 && w.sky.elev <= 55; }
+function fireOk(app) { const g = rocketGroup(app); if (!g) return false; let ok = false; g.traverse(o => { if (o.userData.s3d && o.userData.s3d.mat && o.userData.s3d.mat.glow >= 1 && o.userData.s3d.keys.length >= 2) ok = true; }); return ok; }
+function liftOk(app) { const g = rocketGroup(app); if (!g) return false; const k = g.userData.s3d.keys; return k.length >= 2 && Math.max(...k.map(x => x.p.pos[1])) - Math.min(...k.map(x => x.p.pos[1])) >= 500; }
+function camsOk(app) { const ed = app.editor; const cuts = (ed.render.cuts || []).filter(k => ed.find(k.id)); return new Set(cuts.map(k => k.id)).size >= 3 && cuts.some(k => ed.find(k.id).userData.s3d.look); }
+
+function at0(app) { if (app.editor.anim.frame !== 0) app.editor.setFrame(0, { force: true }); }
+function buildPad(app) {
+  const ed = app.editor;
+  at0(app);
+  bigFloor(app, 2600, 7000, { color: '#9c9a82', rough: 0.98, map: procTex(app, 'stone'), repeat: [120, 320] }, [-700, 0, 0]);
+  if (!byType(app, 'plane').some(o => o.userData.s3d.mat.color === '#1c4a6e')) {
+    const sea = mk(app, 'plane', L('Atlantik', 'Atlantic'), { w: 9000, d: 9000 }, { color: '#1c4a6e', rough: 0.12, metal: 0.2, clearcoat: 1 }, [5100, 0.05, 0]);
+    sea.userData.s3d.cast = false; ed.updateObj(sea);
+  }
+  if (!platform(app)) {
+    const grey = { color: '#7d7f84', rough: 0.8 };
+    mk(app, 'box', L('Startplattform', 'Launch platform'), { w: 48, h: 7.6, d: 41, round: 0.2 }, grey, [0, SV.deck - 3.8, 0]);
+    for (const [x, z] of [[-20, -16], [20, -16], [-20, 16], [20, 16], [0, -16], [0, 16]]) mk(app, 'box', L('Sockel', 'Pedestal'), { w: 3, h: 6, d: 3, round: 0.1 }, { color: '#a7a39a', rough: 0.9 }, [x, 3, z]);
+  }
+}
+function buildSIC(app) {
+  at0(app);
+  if (!platform(app)) buildPad(app);
+  if (sic(app)) return;
+  const b = SV.base;
+  mk(app, 'cylinder', 'S-IC', { rt: 5.05, rb: 5.05, h: 42, seg: 64 }, SV_WHITE, [0, b + 21, 0]);
+  mk(app, 'cylinder', L('S-IC Ring oben', 'S-IC top ring'), { rt: 5.09, rb: 5.09, h: 2.4, seg: 64 }, SV_BLACK, [0, b + 40.6, 0]);
+  mk(app, 'cylinder', L('S-IC Zwischentank', 'S-IC intertank'), { rt: 5.09, rb: 5.09, h: 3.2, seg: 64 }, SV_BLACK, [0, b + 27, 0]);
+  // the black "roll pattern" at the bottom: four dark panels
+  for (let i = 0; i < 4; i++) {
+    const a = (i * 90 + 45) * DEGR;
+    const pnl = mk(app, 'box', L('S-IC Streifen', 'S-IC stripe'), { w: 3.8, h: 12, d: 0.2, round: 0 }, SV_BLACK, [Math.sin(a) * 4.98, b + 7, Math.cos(a) * 4.98]);
+    pnl.rotation.y = a; app.editor.updateObj(pnl);
+  }
+}
+function buildEngines(app) {
+  at0(app);
+  if (!sic(app)) buildSIC(app);
+  if (bells(app).length >= 5) return;
+  const b = SV.base;
+  const pos = [[0, 0]].concat([45, 135, 225, 315].map(d => [Math.sin(d * DEGR) * 3.3, Math.cos(d * DEGR) * 3.3]));
+  for (const [x, z] of pos) mk(app, 'cylinder', L('F-1 Triebwerk', 'F-1 engine'), { rt: 0.62, rb: 1.85, h: 5.8, seg: 40 }, SV_ENGINE, [x, b - 2.9, z]);
+  for (const d of [45, 135, 225, 315]) {
+    const a = d * DEGR;
+    mk(app, 'cylinder', L('Triebwerksverkleidung', 'Engine fairing'), { rt: 0.75, rb: 1.3, h: 9, seg: 32 }, SV_WHITE, [Math.sin(a) * 4.7, b + 4, Math.cos(a) * 4.7]);
+    const fin = mk(app, 'box', L('Flosse', 'Fin'), { w: 0.3, h: 4.6, d: 2.4, round: 0.05 }, SV_WHITE, [Math.sin(a) * 6.1, b + 1.2, Math.cos(a) * 6.1]);
+    fin.rotation.y = a; app.editor.updateObj(fin);
+  }
+}
+function buildUpper(app) {
+  at0(app);
+  if (!sic(app)) buildSIC(app);
+  if (upperStages(app).length >= 2) return;
+  const b = SV.base + 42;
+  mk(app, 'cylinder', 'S-II', { rt: 5.05, rb: 5.05, h: 24.9, seg: 64 }, SV_WHITE, [0, b + 12.45, 0]);
+  mk(app, 'cylinder', L('S-II Ring', 'S-II ring'), { rt: 5.09, rb: 5.09, h: 1.2, seg: 64 }, SV_BLACK, [0, b + 0.6, 0]);
+  mk(app, 'cylinder', L('Adapter', 'Adapter'), { rt: 3.3, rb: 5.05, h: 5.9, seg: 64 }, SV_WHITE, [0, b + 27.85, 0]);
+  mk(app, 'cylinder', 'S-IVB', { rt: 3.3, rb: 3.3, h: 13, seg: 48 }, SV_WHITE, [0, b + 37.3, 0]);
+  mk(app, 'cylinder', L('S-IVB Heck', 'S-IVB aft'), { rt: 3.32, rb: 3.32, h: 2.2, seg: 48 }, SV_BLACK, [0, b + 32, 0]);
+}
+function buildCSM(app) {
+  at0(app);
+  if (upperStages(app).length < 2) buildUpper(app);
+  if (capsule(app) && lesTower(app)) return;
+  const b = SV.base + 42 + 43.8;
+  mk(app, 'cylinder', L('Instrumentenring', 'Instrument unit'), { rt: 3.3, rb: 3.3, h: 0.9, seg: 48 }, SV_SILVER, [0, b + 0.45, 0]);
+  mk(app, 'cylinder', L('Mondfähren-Adapter', 'LM adapter'), { rt: 1.95, rb: 3.3, h: 8.5, seg: 48 }, SV_SILVER, [0, b + 5.15, 0]);
+  mk(app, 'cylinder', L('Servicemodul', 'Service module'), { rt: 1.95, rb: 1.95, h: 4, seg: 48 }, SV_SILVER, [0, b + 11.4, 0]);
+  mk(app, 'cone', L('Kommandokapsel', 'Command module'), { r: 1.95, h: 3.5, seg: 48 }, SV_WHITE, [0, b + 15.15, 0]);
+  mk(app, 'cylinder', L('Rettungsturm', 'Escape tower'), { rt: 0.3, rb: 0.55, h: 6, seg: 12 }, SV_RED, [0, b + 19.9, 0]);
+  mk(app, 'cylinder', L('Rettungsrakete', 'Escape motor'), { rt: 0.5, rb: 0.5, h: 4.5, seg: 24 }, SV_WHITE, [0, b + 25.15, 0]);
+  mk(app, 'cone', L('Spitze', 'Nose'), { r: 0.5, h: 1.4, seg: 24 }, SV_WHITE, [0, b + 28.1, 0]);
+}
+function groupRocket(app) {
+  at0(app);
+  if (rocketGroup(app)) return rocketGroup(app);
+  buildEngines(app); buildCSM(app);
+  const ed = app.editor;
+  const parts = objs(app).filter(o => o.parent === ed.root && MESH_TYPES.has(o.userData.s3d.type) && Math.hypot(wp(o).x, wp(o).z) < 8 && wp(o).y > SV.deck && o !== platform(app));
+  const g = ed.group(parts, 'Saturn V');
+  ed.select([g]);
+  return g;
+}
+function buildTower(app) {
+  const ed = app.editor;
+  at0(app);
+  if (towerObj(app)) return towerObj(app);
+  if (!platform(app)) buildPad(app);
+  const x0 = -15, top = SV.deck + 116, red = SV_RED, parts = [];
+  const B = (name, p, pos, ry = 0, rz = 0) => { const o = mk(app, 'box', name, p, red, pos); o.rotation.set(0, ry, rz); ed.updateObj(o); parts.push(o); return o; };
+  for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) B(L('Stütze', 'Column'), { w: 0.9, h: 116, d: 0.9 }, [x0 + dx, SV.deck + 58, dz]);
+  for (let y = SV.deck + 4; y <= top; y += 7.25) {
+    B(L('Träger', 'Beam'), { w: 12.9, h: 0.5, d: 0.5 }, [x0, y, -6]); B(L('Träger', 'Beam'), { w: 12.9, h: 0.5, d: 0.5 }, [x0, y, 6]);
+    B(L('Träger', 'Beam'), { w: 0.5, h: 0.5, d: 12.9 }, [x0 - 6, y, 0]); B(L('Träger', 'Beam'), { w: 0.5, h: 0.5, d: 12.9 }, [x0 + 6, y, 0]);
+    if (y + 7.25 <= top) for (const z of [-6, 6]) B(L('Strebe', 'Brace'), { w: 13.9, h: 0.35, d: 0.35 }, [x0, y + 3.6, z], 0, (z > 0 ? 1 : -1) * Math.atan2(7.25, 12));
+  }
+  B(L('Kran', 'Crane'), { w: 22, h: 1.4, d: 1.4 }, [x0 + 4, top + 2, 0]);
+  B(L('Kranmast', 'Crane mast'), { w: 1.6, h: 5, d: 1.6 }, [x0, top + 2.5, 0]);
+  const tower = ed.group(parts, L('Startturm', 'Launch tower'));
+  // swing arms to the rocket – each arm hangs on a pivot at the tower, so it can swing away at liftoff
+  for (const [y, len] of [[SV.base + 27, 4.6], [SV.base + 54, 4.6], [SV.base + 79, 6.4], [SV.base + 89, 6.4], [SV.base + 96.5, 7.6]]) {
+    const piv = ed.create('group', { name: L('Schwenkarm', 'Swing arm') });
+    ed.add(piv); piv.position.set(x0 + 6, y, 0);
+    const arm = mk(app, 'box', L('Schwenkarm', 'Swing arm'), { w: len, h: 1.6, d: 1.8, round: 0.1 }, red, [0, 0, 0]);
+    ed.setParent(arm, piv); arm.position.set(len / 2, 0, 0); ed.updateObj(arm);
+    ed.setParent(piv, tower);
+  }
+  return tower;
+}
+function buildSky(app) {
+  const ed = app.editor, w = ed.world;
+  Object.assign(w.bg, { mode: 'sky' }); Object.assign(w.sky, { elev: 32, azim: 72, turbidity: 3.2, clouds: 0.3, linkSun: true });
+  w.fog.mode = 'exp'; w.fog.color = '#bcd0e6'; w.fog.density = 0.00011; w.exposure = 1;
+  ed.applyWorld(); ed.emit('world');
+  const sun = ed.sunLights()[0];
+  if (sun) { Object.assign(sun.userData.s3d.light, { intensity: 3.2, shadowSize: 95, soft: 0.6 }); sun.position.set(140, 110, 50); ed.updateObj(sun); }
+}
+/** height and tilt of the rocket t seconds after liftoff (simple physics: rising thrust, pitch program from second 12 to the east) */
+function flight(t) {
+  let y = 0, x = 0, v = 0;
+  const dt = 0.02;
+  for (let s = 0; s < t; s += dt) {
+    const a = 1.35 + 0.11 * s + 0.0016 * s * s, th = tilt(s) * DEGR;
+    v += a * dt; x += Math.sin(th) * v * dt; y += Math.cos(th) * v * dt;
+  }
+  return { x, y, th: tilt(t) };
+}
+function tilt(s) { return s < 12 ? 0 : Math.min(32, 0.75 * (s - 12) + 0.008 * (s - 12) ** 2); }
+function buildFire(app) {
+  const ed = app.editor;
+  at0(app);
+  const g = groupRocket(app);
+  if (fireOk(app)) return;
+  const fps = ed.anim.fps, b = SV.base, flames = [];
+  const FL = { color: '#ffc061', emissive: '#ff7a10', glow: 2.6, opacity: 0.9, rough: 1 };
+  const pos = [[0, 0]].concat([45, 135, 225, 315].map(d => [Math.sin(d * DEGR) * 3.3, Math.cos(d * DEGR) * 3.3]));
+  for (const [x, z] of pos) { const f = mk(app, 'cone', L('Flamme', 'Flame'), { r: 1.55, h: 11, seg: 24 }, FL, [x, b - 5.8 - 5.5, z]); f.rotation.x = Math.PI; f.userData.s3d.cast = false; ed.updateObj(f); flames.push(f); }
+  const plume = mk(app, 'cone', L('Feuerstrahl', 'Exhaust plume'), { r: 5.2, h: 42, seg: 32 }, { color: '#ffb347', emissive: '#ff6a00', glow: 2.2, opacity: 0.9, rough: 1 }, [0, b - 5.8 - 21, 0]);
+  plume.rotation.x = Math.PI; plume.userData.s3d.cast = false; ed.updateObj(plume);
+  const glowL = ed.create('point', { name: L('Feuerschein', 'Fire glow'), light: { color: '#ffa040', intensity: 0, range: 0, shadow: false, soft: 1 } });
+  ed.add(glowL); glowL.position.set(0, b - 9, 0);
+  for (const o of [...flames, plume, glowL]) ed.setParent(o, g);
+  // keys: hidden until ignition, then flickering; the big plume grows after liftoff
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const o of [...flames, plume]) { const hh = o === plume ? 21 : 5.5; o.visible = false; o.scale.set(1, 0.2, 1); o.position.y = b - 5.8 - hh * 0.2; keyAt(o, 0, 'step'); keyAt(o, SV.ign - 1, 'step'); }
+  glowL.userData.s3d.light.intensity = 0; ed.updateObj(glowL); keyAt(glowL, 0, 'step'); keyAt(glowL, SV.ign - 1, 'linear');
+  for (let f = SV.ign; f <= SV.end; f += 3) {
+    const ramp = Math.min(1, (f - SV.ign) / 50);
+    for (const o of flames) { o.visible = true; const k = (0.35 + 0.65 * ramp) * (0.88 + rnd() * 0.24); o.scale.set(0.9 + rnd() * 0.15, k, 0.9 + rnd() * 0.15); o.position.y = b - 5.8 - 5.5 * k; keyAt(o, f); }
+    const fl = f >= SV.lift ? Math.min(1, (f - SV.lift) / 75) : 0, t = Math.max(0, (f - SV.lift) / fps);
+    plume.visible = f >= SV.lift - 30;
+    const len = (0.35 + 0.65 * fl) * (1 + Math.min(2.2, t / 16)) * (0.9 + rnd() * 0.2), wid = 1 + Math.min(1.6, t / 20);
+    plume.scale.set(wid, len, wid); plume.position.y = b - 5.8 - 21 * len; keyAt(plume, f);
+    glowL.userData.s3d.light.intensity = Math.round(9000 * ramp * (0.8 + rnd() * 0.4)); ed.updateObj(glowL); keyAt(glowL, f);
+  }
+  // fire splashing back around the engines at ignition (the flame hole is below the deck)
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2, fb = mk(app, 'sphere', L('Feuerball', 'Fireball'), { r: 1, seg: 24, rings: 16 }, { color: '#ff9a3c', emissive: '#ff5a00', glow: 1.5, opacity: 0.88, rough: 1 }, [Math.sin(a) * 6.5, SV.deck + 0.8, Math.cos(a) * 6.5]);
+    fb.userData.s3d.cast = false;
+    fb.visible = false; fb.scale.setScalar(0.3); keyAt(fb, 0, 'step'); keyAt(fb, SV.ign + 4 + i * 2, 'step');
+    for (let f = SV.ign + 5 + i * 2; f <= SV.lift + 80; f += 4) { fb.visible = true; const g0 = Math.min(1, (f - SV.ign) / 40); fb.scale.set((2.5 + 3 * g0) * (0.85 + rnd() * 0.3), (1.6 + 2 * g0) * (0.85 + rnd() * 0.3), (2.5 + 3 * g0) * (0.85 + rnd() * 0.3)); keyAt(fb, f); }
+    fb.scale.setScalar(0.2); keyAt(fb, SV.lift + 115); fb.visible = false; keyAt(fb, SV.lift + 116, 'step');
+  }
+  // exhaust clouds rolling out of the flame trench to the north and south
+  const SM = { color: '#e4e1da', rough: 1, opacity: 0.92 };
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 ? 1 : -1, k = Math.floor(i / 2), d0 = SV.ign + 8 + k * 6;
+    const s = mk(app, 'sphere', L('Rauch', 'Smoke'), { r: 1, seg: 20, rings: 14 }, SM, [(rnd() - 0.5) * 8, 4, side * 18]);
+    s.userData.s3d.cast = false;
+    s.visible = false; s.scale.setScalar(0.5); keyAt(s, 0, 'step'); keyAt(s, d0 - 1, 'step');
+    s.visible = true; s.scale.setScalar(2); keyAt(s, d0, 'out');
+    s.position.set((rnd() - 0.5) * 40, 6 + rnd() * 14, side * (34 + k * 9 + rnd() * 12)); s.scale.setScalar(11 + rnd() * 9); keyAt(s, d0 + 175, 'linear');
+    s.position.y += 22 + rnd() * 18; s.position.z += side * 30; s.scale.multiplyScalar(1.7); s.userData.s3d.mat.opacity = 0; ed.updateObj(s); keyAt(s, d0 + 900, 'linear');
+  }
+  // smoke trail behind the climbing rocket
+  for (let f = SV.lift + 20; f <= SV.lift + 520; f += 10) {
+    const p = flight((f - SV.lift) / fps), th = p.th * DEGR;
+    const x = p.x - Math.sin(th) * 14, y = SV.base + p.y - Math.cos(th) * 14;
+    const s = mk(app, 'sphere', L('Rauchspur', 'Smoke trail'), { r: 1, seg: 16, rings: 12 }, { color: '#f1efe9', rough: 1, opacity: 0.85 }, [x, y, 0]);
+    s.userData.s3d.cast = false;
+    s.visible = false; s.scale.setScalar(3); keyAt(s, 0, 'step'); keyAt(s, f - 1, 'step');
+    s.visible = true; keyAt(s, f, 'out');
+    s.position.set(x + (rnd() - 0.5) * 20, y - 6, (rnd() - 0.5) * 20); s.scale.setScalar(16 + rnd() * 8); s.userData.s3d.mat.opacity = 0.55; ed.updateObj(s); keyAt(s, f + 125, 'linear');
+    s.position.x += 25; s.scale.multiplyScalar(1.4); s.userData.s3d.mat.opacity = 0; ed.updateObj(s); keyAt(s, Math.min(SV.end, f + 700), 'linear');
+  }
+  ed.setFrame(0, { force: true });
+}
+function buildLiftoff(app) {
+  const ed = app.editor;
+  at0(app);
+  const g = groupRocket(app);
+  if (!fireOk(app)) buildFire(app);
+  const fps = ed.anim.fps, x0 = g.position.x, y0 = g.position.y, z0 = g.position.z;
+  g.userData.s3d.keys = [];
+  g.position.set(x0, y0, z0); g.rotation.set(0, 0, 0); keyAt(g, 0, 'step'); keyAt(g, SV.lift, 'linear');
+  for (let f = SV.lift + 2; f <= SV.end; f += 2) {
+    const p = flight((f - SV.lift) / fps);
+    g.position.set(x0 + p.x, y0 + p.y, z0); g.rotation.set(0, 0, -p.th * DEGR); keyAt(g, f);
+  }
+  // the swing arms swing away right at liftoff
+  const tw = towerObj(app);
+  if (tw) tw.traverse(o => { if (o.userData.s3d && o.userData.s3d.type === 'group' && o !== tw) { o.userData.s3d.keys = []; o.rotation.set(0, 0, 0); keyAt(o, SV.lift - 20, 'smooth'); o.rotation.y = 80 * DEGR; keyAt(o, SV.lift + 60, 'smooth'); } });
+  ed.anim.end = SV.end;
+  ed.setFrame(0, { force: true });
+}
+function buildApolloCams(app) {
+  const ed = app.editor;
+  at0(app);
+  if (!liftOk(app)) buildLiftoff(app);
+  const g = rocketGroup(app);
+  ed.cameras().forEach(c => ed.remove([c]));
+  let aim = g.children.find(c => c.userData.s3d && c.userData.s3d.type === 'group' && /kameraziel|camera target/i.test(c.name));
+  if (!aim) { aim = ed.create('group', { name: L('Kameraziel', 'Camera target') }); ed.add(aim); ed.setParent(aim, g); aim.position.set(0, 52, 0); aim.rotation.set(0, 0, 0); }
+  const cam = (name, fov, pos, look, keys) => {
+    const c = ed.create('camera', { name, cam: { fov, far: 30000, near: 0.3 } });
+    ed.add(c); c.position.set(...pos); c.updateMatrixWorld(true);
+    if (look && look.isVector3) c.lookAt(look); else if (look) c.userData.s3d.look = look.userData.s3d.id;
+    keyAt(c, 0);
+    if (keys) for (const [f, p, l] of keys) { c.position.set(...p); c.updateMatrixWorld(true); c.lookAt(l); keyAt(c, f); }
+    ed.updateObj(c);
+    return c;
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  const c1 = cam(L('Kamera 1 – Totale', 'Camera 1 – wide'), 22, [190, 8, 440], V(0, 66, 0), [[99, [150, 8, 410], V(0, 64, 0)]]);
+  const c2 = cam(L('Kamera 2 – Triebwerke', 'Camera 2 – engines'), 40, [21, SV.deck + 1.6, 27], V(0, SV.base - 1, 0));
+  const c3 = cam(L('Kamera 3 – vom Turm', 'Camera 3 – from the tower'), 56, [-11, SV.deck + 112, 10], V(2, 42, -2));
+  const c4 = cam(L('Kamera 4 – Froschperspektive', 'Camera 4 – worm’s eye'), 62, [72, 1.7, 14], aim);
+  const c5 = cam(L('Kamera 5 – Verfolgung', 'Camera 5 – tracking'), 15, [520, 5, 1450], aim);
+  c5.userData.s3d.keys = []; c5.userData.s3d.cam.fov = 15; keyAt(c5, 480); c5.userData.s3d.cam.fov = 11; ed.updateObj(c5); keyAt(c5, SV.end);
+  ed.render.cuts = [];
+  for (const [f, c] of [[0, c1], [100, c2], [200, c3], [320, c4], [480, c5]]) ed.setCut(f, c);
+  ed.render.camera = c1.userData.s3d.id;
+  ed.anim.end = SV.end;
+  ed.setFrame(0, { force: true });
+}
+
+function apolloSteps() {
+  const de = getLang() === 'de';
+  return [
+    { id: 'intro', icon: 'rocket',
+      title: de ? 'Apollo 11 – der Start' : 'Apollo 11 – the launch',
+      text: de ? 'Am <b>16. Juli 1969</b> um 9:32 Uhr Ortszeit hob in Florida die <b>Saturn V</b> mit Apollo 11 ab – die größte Rakete, die je geflogen ist: <b>111 m hoch</b>, gut 10 m dick. Du baust sie in echter Größe nach, mit Startturm, Feuer, Rauch – und filmst den Start mit <b>fünf Kameras</b> und echten <b>Kameraschnitten</b>. Zum Schluss verfolgt eine Kamera die immer kleiner werdende Rakete. Der Film ist <b>60 Sekunden</b> lang.'
+        : 'On <b>16 July 1969</b> at 9:32 local time the <b>Saturn V</b> with Apollo 11 lifted off in Florida – the biggest rocket that ever flew: <b>111 m tall</b>, a good 10 m wide. You build it at real size, with launch tower, fire and smoke – and film the launch with <b>five cameras</b> and real <b>camera cuts</b>. At the end a camera follows the rocket getting smaller and smaller. The film is <b>60 seconds</b> long.',
+      startLabel: de ? 'Countdown starten – neue Szene' : 'Start the countdown – new scene',
+      start: async (app) => { if (!(await app.tutorialScene())) return; app.editor.anim.end = SV.end; app.timeline.fit(); } },
+    { id: 'pad', icon: 'box', target: '[data-add="box"]',
+      title: de ? '1. Startplatz 39A' : '1. Launch pad 39A',
+      text: de ? 'Mach den <b>Boden</b> riesig (<b>2600 × 7000</b>, sandgrau). Die Rakete steht auf der <b>Startplattform</b>: ein <b>Würfel 48 × 7,6 × 41</b> auf <b>Y 9,8</b>, betongrau – oben ist sie genau 13,6 m hoch. Bei „Zeig’s mir“ kommen noch Sockel und der <b>Atlantik</b> im Osten dazu.'
+        : 'Make the <b>Floor</b> huge (<b>2600 × 7000</b>, sandy grey). The rocket stands on the <b>launch platform</b>: a <b>cube 48 × 7.6 × 41</b> at <b>Y 9.8</b>, concrete grey – its top is exactly 13.6 m high. “Show me” also adds pedestals and the <b>Atlantic</b> to the east.',
+      check: (app) => padOk(app), show: (app) => buildPad(app) },
+    { id: 'sic', icon: 'cylinder', target: '[data-add="cylinder"]',
+      title: de ? '2. Die erste Stufe S-IC' : '2. The first stage S-IC',
+      text: de ? 'Ein <b>Zylinder</b> mit Radius <b>5,05</b> und Höhe <b>42</b> auf <b>Y 41</b> – das ist die S-IC mit ihren fünf riesigen Triebwerken, weiß. Typisch sind die <b>schwarzen Ringe</b>: noch zwei etwas dickere Zylinder (Radius 5,09), Höhe 2,4 auf Y 60,6 und Höhe 3,2 auf Y 47.'
+        : 'A <b>Cylinder</b> with radius <b>5.05</b> and height <b>42</b> at <b>Y 41</b> – that’s the S-IC with its five giant engines, white. Typical are the <b>black rings</b>: two slightly thicker cylinders (radius 5.09), height 2.4 at Y 60.6 and height 3.2 at Y 47.',
+      check: (app) => !!sic(app), show: (app) => buildSIC(app) },
+    { id: 'engines', icon: 'cone', target: '[data-add="cylinder"]',
+      title: de ? '3. Fünf F-1-Triebwerke' : '3. Five F-1 engines',
+      text: de ? 'Die Düsen sind <b>Zylinder</b> mit Radius oben <b>0,62</b>, unten <b>1,85</b>, Höhe <b>5,8</b>, dunkles Metall, auf <b>Y 17,1</b>. Eine in die Mitte, vier im Quadrat darum (X und Z je <b>±2,33</b>). Dazu vier weiße Verkleidungen und vier <b>Flossen</b> (flache Würfel 0,3 × 4,6 × 2,4) – „Zeig’s mir“ macht das schräge Ausrichten für dich.'
+        : 'The nozzles are <b>Cylinders</b> with top radius <b>0.62</b>, bottom <b>1.85</b>, height <b>5.8</b>, dark metal, at <b>Y 17.1</b>. One in the middle, four in a square around it (X and Z <b>±2.33</b> each). Plus four white fairings and four <b>fins</b> (flat cubes 0.3 × 4.6 × 2.4) – “Show me” does the diagonal alignment for you.',
+      check: (app) => bells(app).length >= 5, show: (app) => buildEngines(app) },
+    { id: 'upper', icon: 'cylinder', target: '[data-add="cylinder"]',
+      title: de ? '4. Zweite und dritte Stufe' : '4. Second and third stage',
+      text: de ? '<ul><li><b>S-II</b>: Zylinder Radius 5,05, Höhe 24,9 auf <b>Y 74,45</b>, weiß</li><li><b>Adapter</b>: Zylinder oben 3,3, unten 5,05, Höhe 5,9 auf <b>Y 89,85</b></li><li><b>S-IVB</b>: Zylinder Radius 3,3, Höhe 13 auf <b>Y 99,3</b> – die Stufe, die später zum Mond schiebt</li></ul>'
+        : '<ul><li><b>S-II</b>: cylinder radius 5.05, height 24.9 at <b>Y 74.45</b>, white</li><li><b>Adapter</b>: cylinder top 3.3, bottom 5.05, height 5.9 at <b>Y 89.85</b></li><li><b>S-IVB</b>: cylinder radius 3.3, height 13 at <b>Y 99.3</b> – the stage that later pushes towards the moon</li></ul>',
+      check: (app) => upperStages(app).length >= 2, show: (app) => buildUpper(app) },
+    { id: 'csm', icon: 'cone', target: '[data-add="cone"]',
+      title: de ? '5. Raumschiff und Rettungsturm' : '5. Spacecraft and escape tower',
+      text: de ? 'Ganz oben sitzt Apollo:<ul><li>silberner <b>Adapter</b> (in ihm wartet die Mondfähre): Zylinder oben 1,95, unten 3,3, Höhe 8,5 auf Y 111</li><li><b>Servicemodul</b>: Zylinder 1,95, Höhe 4 auf Y 117,2</li><li><b>Kommandokapsel</b>: <b>Kegel</b> Radius 1,95, Höhe 3,5 auf Y 121</li><li><b>Rettungsturm</b>: dünner roter Zylinder (Radius 0,3–0,55, Höhe 6) auf Y 125,7 und darüber die Rettungsrakete</li></ul>'
+        : 'Apollo sits at the very top:<ul><li>silver <b>adapter</b> (the lunar module waits inside): cylinder top 1.95, bottom 3.3, height 8.5 at Y 111</li><li><b>Service module</b>: cylinder 1.95, height 4 at Y 117.2</li><li><b>Command module</b>: <b>Cone</b> radius 1.95, height 3.5 at Y 121</li><li><b>Escape tower</b>: thin red cylinder (radius 0.3–0.55, height 6) at Y 125.7 and the escape motor above it</li></ul>',
+      check: (app) => !!capsule(app) && !!lesTower(app), show: (app) => buildCSM(app) },
+    { id: 'group', icon: 'group', target: '#outlinerPanel',
+      title: de ? '6. Alles zur Saturn V gruppieren' : '6. Group everything into the Saturn V',
+      text: de ? 'Wähle in der <b>Szene</b> alle Raketenteile aus – <b>nicht</b> die Plattform – und drücke <kbd>Strg</kbd>+<kbd>G</kbd>. Nenne die Gruppe <b>Saturn V</b>. Der Drehpunkt der Gruppe liegt unten an den Düsen – praktisch fürs Kippen beim Flug.'
+        : 'In the <b>Scene</b> tree select all rocket parts – <b>not</b> the platform – and press <kbd>Ctrl</kbd>+<kbd>G</kbd>. Name the group <b>Saturn V</b>. The pivot of the group is at the bottom by the nozzles – handy for tilting in flight.',
+      check: (app) => !!rocketGroup(app), show: (app) => groupRocket(app) },
+    { id: 'tower', icon: 'layers', target: '[data-add="box"]',
+      title: de ? '7. Der rote Startturm' : '7. The red launch tower',
+      text: de ? 'Neben der Rakete steht der <b>Umbilical Tower</b>, 116 m hoch, rot, aus Stahlträgern. Einfach geht er als langer <b>Würfel</b> (12 × 116 × 12) auf X −15. Schöner ist ein Gitter aus Stützen und Querträgern – das ist viel Kopierarbeit, also gern <b>„Zeig’s mir“</b>: Dann gibt es auch die <b>Schwenkarme</b>, die beim Start zur Seite schwingen.'
+        : 'Next to the rocket stands the <b>umbilical tower</b>, 116 m tall, red, made of steel girders. Simple version: a long <b>Cube</b> (12 × 116 × 12) at X −15. Nicer is a lattice of columns and beams – that’s a lot of copying, so feel free to use <b>“Show me”</b>: then you also get the <b>swing arms</b> that swing aside at liftoff.',
+      check: (app) => !!towerObj(app), show: (app) => buildTower(app) },
+    { id: 'sky', icon: 'sun', target: '#inspectorPanel',
+      title: de ? '8. Ein Sommermorgen in Florida' : '8. A summer morning in Florida',
+      text: de ? 'Unter <b>Welt</b>: Hintergrund <b>Himmel</b>, Sonnenhöhe etwa <b>32°</b>, Richtung <b>72°</b> (Osten, über dem Meer), ein paar Wolken. Ein Hauch <b>Nebel</b> (Dichte 0,0001, hellblau) lässt die Ferne dunstig aussehen – dann wirkt die Rakete später in der Höhe richtig weit weg.'
+        : 'Under <b>World</b>: background <b>Sky</b>, sun elevation about <b>32°</b>, direction <b>72°</b> (east, over the sea), a few clouds. A touch of <b>fog</b> (density 0.0001, light blue) makes the distance hazy – so the rocket high up later looks really far away.',
+      check: (app) => skyOk(app), show: (app) => buildSky(app) },
+    { id: 'fire', icon: 'sparkle', target: '#timelinePanel',
+      title: de ? '9. Zündung!' : '9. Ignition!',
+      text: de ? 'Die Flammen sind <b>Kegel</b>, umgedreht unter den Düsen (Drehung X 180°), gelb-orange mit <b>Leuchten</b> über 3 und etwas durchsichtig. Ziehe sie in die Gruppe <b>Saturn V</b>, dann fliegen sie mit. Bis <b>Bild 124</b> sind sie unsichtbar (Key), ab <b>Bild 125</b> sichtbar – das ist die Zündung, 7 Sekunden vor dem Abheben. Das Flackern, den großen Feuerstrahl und die Rauchwolken aus dem Flammenschacht macht <b>„Zeig’s mir“</b> – das sind ein paar tausend Keys.'
+        : 'The flames are <b>Cones</b>, upside down under the nozzles (rotation X 180°), yellow-orange with <b>Glow</b> above 3 and a bit transparent. Drag them into the <b>Saturn V</b> group so they fly along. Up to <b>frame 124</b> they are hidden (key), from <b>frame 125</b> visible – that’s ignition, 7 seconds before liftoff. The flicker, the big exhaust plume and the smoke clouds from the flame trench come with <b>“Show me”</b> – that’s a few thousand keys.',
+      check: (app) => fireOk(app), show: (app) => buildFire(app) },
+    { id: 'liftoff', icon: 'rocket', target: '#timelinePanel',
+      title: de ? '10. Liftoff!' : '10. Liftoff!',
+      text: de ? 'Wähle die Gruppe <b>Saturn V</b>. <b>Bild 300</b>: Key, Übergang <b>„Beschleunigen“</b>. <b>Bild 1499</b>: Rakete auf <b>Y 3900</b>, nach Osten auf <b>X 1550</b> und um <b>Z −32°</b> gekippt – Key. Schon fliegt sie, erst langsam, dann immer schneller.<br>„Zeig’s mir“ rechnet die Flugbahn echt aus: Schub steigt, ab Sekunde 12 beginnt das <b>Nickprogramm</b> Richtung Atlantik, und die Schwenkarme schwingen weg.'
+        : 'Select the <b>Saturn V</b> group. <b>Frame 300</b>: key, transition <b>“Ease in”</b>. <b>Frame 1499</b>: rocket at <b>Y 3900</b>, to the east at <b>X 1550</b> and tilted <b>Z −32°</b> – key. Off it goes, slowly first, then faster and faster.<br>“Show me” computes a real flight path: thrust rises, from second 12 the <b>pitch program</b> starts towards the Atlantic, and the swing arms swing away.',
+      check: (app) => liftOk(app), show: (app) => { buildLiftoff(app); app.timeline.fit(); } },
+    { id: 'cams', icon: 'film', target: '#inspectorPanel',
+      title: de ? '11. Fünf Kameras, echte Schnitte' : '11. Five cameras, real cuts',
+      text: de ? 'Jetzt wird gedreht! Für jede Einstellung eine eigene <b>Kamera</b>. Im Inspektor der Kamera gibt es <b>„Schnitt hier“</b>: ab dem aktuellen Bild filmt dann diese Kamera.<ul><li>Bild <b>0</b>: <b>Totale</b> aus 450 m Entfernung, Bildwinkel 22°</li><li>Bild <b>100</b>: <b>Triebwerke</b> ganz nah – gleich kommt die Zündung</li><li>Bild <b>200</b>: <b>vom Turm</b> nach unten</li><li>Bild <b>320</b>: <b>Froschperspektive</b> vom Boden, Ziel = Rakete</li><li>Bild <b>480</b>: <b>Verfolgung</b> aus 1,5 km mit Teleobjektiv (15°). Unter <b>Ausrichten auf</b> als Ziel den <b>Kameraziel</b>-Punkt in der Rakete – die Kamera dreht sich mit, während die Rakete immer kleiner wird.</li></ul>'
+        : 'Now we shoot! One <b>Camera</b> per shot. In the camera’s inspector there’s <b>“Cut here”</b>: from the current frame on this camera films.<ul><li>Frame <b>0</b>: <b>wide shot</b> from 450 m away, field of view 22°</li><li>Frame <b>100</b>: <b>engines</b> close up – ignition comes in a moment</li><li>Frame <b>200</b>: <b>from the tower</b> looking down</li><li>Frame <b>320</b>: <b>worm’s eye view</b> from the ground, target = rocket</li><li>Frame <b>480</b>: <b>tracking</b> from 1.5 km with a telephoto lens (15°). Under <b>Look at</b> pick the <b>camera target</b> point in the rocket as target – the camera turns along while the rocket gets smaller and smaller.</li></ul>',
+      check: (app) => camsOk(app), show: (app) => { buildApolloCams(app); app.viewport.setView('camera'); app.timeline.play(); } },
+    { id: 'done', icon: 'heart',
+      title: de ? '„Liftoff! We have a liftoff!“ 🚀' : '“Liftoff! We have a liftoff!” 🚀',
+      text: de ? 'Dein Apollo-Start ist fertig. Ideen:<ul><li><b>Rendern → Film (MP4)</b> in <b>21:9</b> – wie im Kino. Der <b>Echtzeit</b>-Renderer reicht hier völlig, der Pathtracer braucht für 1500 Bilder sehr lange.</li><li>Unter der Kamera im Inspektor siehst du alle <b>Schnitte</b> – klick drauf, dann springst du hin. Verschiebe sie, bis dir der Rhythmus gefällt.</li><li>Ein Countdown? Ein <b>3D-Text</b> „10 … 9 … 8“, den du mit Keys ein- und ausblendest.</li></ul>'
+        : 'Your Apollo launch is done. Ideas:<ul><li><b>Render → Film (MP4)</b> in <b>21:9</b> – like in the cinema. The <b>real-time</b> renderer is perfectly fine here, the path tracer takes very long for 1500 frames.</li><li>Below the camera in the inspector you see all <b>cuts</b> – click one to jump there. Move them until you like the rhythm.</li><li>A countdown? A <b>3D text</b> “10 … 9 … 8” you fade in and out with keys.</li></ul>' }
+  ];
+}
+
 export const TUTORIALS = [
   { id: 'table', icon: 'graduation', de: 'Tisch mit Kerze', en: 'Table with candle', dde: 'Modellieren, Material, Licht, Kamera, Bild und Kamerafahrt', den: 'Modeling, material, light, camera, image and camera move' },
   { id: 'man', icon: 'human', de: 'Laufender Mensch', en: 'Walking person', dde: 'Einfacher Mensch, Skelett, Lauf-Animation und Kamerafahrt', den: 'Simple person, skeleton, walk animation and camera move' },
-  { id: 'juggler', icon: 'sphere', de: 'Jonglierender Roboter-Clown', en: 'Juggling robot clown', dde: 'Bühne, Figur, Skelett, Jonglieren mit echten Wurfbahnen, Endlosschleife', den: 'Stage, figure, skeleton, juggling on real throw curves, endless loop' }
+  { id: 'juggler', icon: 'sphere', de: 'Jonglierender Roboter-Clown', en: 'Juggling robot clown', dde: 'Bühne, Figur, Skelett, Jonglieren mit echten Wurfbahnen, Endlosschleife', den: 'Stage, figure, skeleton, juggling on real throw curves, endless loop' },
+  { id: 'chase', icon: 'car', de: 'Verfolgungsjagd im Oval', en: 'Police chase on the oval', dde: 'Straße per Boolesch, Bibliothek, Bewegungsbahn, Verfolgen, Blaulicht', den: 'Road with booleans, library, motion path, chase, flashing lights' },
+  { id: 'moon', icon: 'moon', de: 'Mondbasis', en: 'Moon base', dde: 'Krater, Felsen, Basis aus der Bibliothek, Sterne, Erde – ein Standbild', den: 'Craters, rocks, base from the library, stars, Earth – a still image' },
+  { id: 'apollo', icon: 'rocket', de: 'Apollo 11 – der Start', en: 'Apollo 11 – the launch', dde: 'Saturn V in echter Größe, Feuer, Rauch, Flugbahn, fünf Kameras mit Schnitten', den: 'Life-size Saturn V, fire, smoke, flight path, five cameras with cuts' }
 ];
 
 export class Tutorial {
@@ -600,7 +1309,7 @@ export class Tutorial {
   start(kind = 'table') {
     this.stop();
     this.kind = kind;
-    this.steps = kind === 'man' ? manSteps() : kind === 'juggler' ? jugglerSteps() : tableSteps();
+    this.steps = ({ man: manSteps, juggler: jugglerSteps, chase: chaseSteps, moon: moonSteps, apollo: apolloSteps }[kind] || tableSteps)();
     this.i = 0;
     this.app.tutEvents.clear();
     this.el = h('div', { class: 'tut' });

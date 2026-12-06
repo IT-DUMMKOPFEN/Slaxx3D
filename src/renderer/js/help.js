@@ -93,7 +93,7 @@ export const HELP = {
 <li><b>Abspielen:</b> <kbd>Leertaste</kbd>.</li>
 <li><b>Rendern:</b> Oben rechts <b>Rendern → Film (MP4)</b>.</li>
 </ul>
-<div class="tip">Am besten lernst du Slaxx3D mit den <b>interaktiven Tutorials</b> (Doktorhut-Symbol oben rechts): Im ersten baust du einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren. Im zweiten baust du einen einfachen Menschen, gibst ihm ein Skelett und lässt ihn laufen. Im dritten jongliert ein Roboter-Clown auf einer Bühne drei Bälle in einer Endlosschleife.</div>
+<div class="tip">Am besten lernst du Slaxx3D mit den <b>interaktiven Tutorials</b> (Doktorhut-Symbol oben rechts): Im ersten baust du einen Tisch mit Stuhl, Tischdecke und Kerze, setzt Licht und Kamera, renderst ein Bild und lässt die Kamera um den Tisch fahren. Im zweiten baust du einen einfachen Menschen, gibst ihm ein Skelett und lässt ihn laufen. Im dritten jongliert ein Roboter-Clown auf einer Bühne drei Bälle in einer Endlosschleife. Danach gibt es eine <b>Verfolgungsjagd</b> auf einer ovalen Straße, eine <b>Mondbasis</b> als Standbild und den <b>Start von Apollo 11</b> mit fünf Kameras.</div>
 <div class="tip">Tipp: Oben gibt es den Schalter <b>Einsteiger / Profi</b>. Im Einsteiger-Modus sind seltene Einstellungen ausgeblendet. Im Profi-Modus siehst du alles.</div>
 <h3>Ansicht steuern</h3>
 <ul><li>Linke Maustaste ziehen: Ansicht drehen</li><li>Rechte oder mittlere Maustaste: verschieben</li><li>Mausrad: zoomen (dorthin, wo die Maus zeigt)</li><li>Doppelklick auf ein Objekt oder <kbd>F</kbd>: Objekt ins Bild holen</li></ul>` },
@@ -148,7 +148,7 @@ export const HELP = {
 <li><b>Vorlagen:</b> Kunststoff, Matt, Metall, Chrom, Gold, Kupfer, Glas, Gummi, Lack und Leuchtend.</li>
 <li><b>Metall</b> und <b>Rauheit</b> bestimmen Glanz und Spiegelung. <b>Glas</b> macht das Objekt durchsichtig mit Lichtbrechung (am schönsten im Pathtracer).</li>
 <li><b>Leuchten</b> lässt ein Objekt selbst strahlen, z. B. für Neon-Röhren oder Lichtrenner.</li>
-<li><b>Texturen:</b> eingebaute Muster (Schachbrett, Holz, Marmor, Stein, Gras, Ziegel …) oder ein eigenes Bild. Unter <b>Wie oft?</b> legst du fest, wie oft das Bild auf dem Objekt wiederholt wird (1×, 2×, 3× … oder eine eigene Zahl). Mit <b>Relief</b> wirkt die Textur plastisch.</li>
+<li><b>Texturen:</b> eingebaute Muster (Schachbrett, Holz, Marmor, Stein, Gras, Ziegel, Asphalt, Mondstaub, Sternenhimmel, Erde …) oder ein eigenes Bild. Unter <b>Wie oft?</b> legst du fest, wie oft das Bild auf dem Objekt wiederholt wird (1×, 2×, 3× … oder eine eigene Zahl). Mit <b>Relief</b> wirkt die Textur plastisch.</li>
 </ul>` },
     { id: 'light', icon: 'sun', title: 'Licht & Atmosphäre', html: `
 <h2>Licht</h2>
@@ -196,7 +196,11 @@ export const HELP = {
 </ul>
 <div class="tip">Drehungen über 360° gehen auch: Trage einfach 720° ein, dann dreht sich das Objekt zweimal.</div>
 <h2>Kamerafahrten</h2>
-<p><b>Kamerafahrt…</b> (in der Zeitleiste oder bei der Kamera) legt komplette Kamerafahrten an: <b>Kreisfahrt</b> 360°, <b>Schraube</b> 720° von unten nach oben, <b>Rundumblick</b> um die eigene Achse, <b>Quadrat</b> mit Blick zur Mitte, <b>Ran-/Wegfahrt</b>, <b>Kranfahrt</b>, <b>Überflug</b>, <b>Schwenk</b>, <b>Acht</b>, <b>Vertigo-Effekt</b> und <b>Aufstieg</b>. Du wählst Ziel, Dauer, Abstand und Höhe. Mit <b>Aktuelle Fahrt speichern</b> wird deine eigene, mit Keyframes gebaute Kamerafahrt zu einer Vorlage, die du immer wieder verwenden kannst.</p>` },
+<p><b>Kamerafahrt…</b> (in der Zeitleiste oder bei der Kamera) legt komplette Kamerafahrten an: <b>Kreisfahrt</b> 360°, <b>Schraube</b> 720° von unten nach oben, <b>Rundumblick</b> um die eigene Achse, <b>Quadrat</b> mit Blick zur Mitte, <b>Ran-/Wegfahrt</b>, <b>Kranfahrt</b>, <b>Überflug</b>, <b>Schwenk</b>, <b>Acht</b>, <b>Vertigo-Effekt</b> und <b>Aufstieg</b>. Du wählst Ziel, Dauer, Abstand und Höhe. Mit <b>Aktuelle Fahrt speichern</b> wird deine eigene, mit Keyframes gebaute Kamerafahrt zu einer Vorlage, die du immer wieder verwenden kannst.</p>
+<h2>Kameraschnitte</h2>
+<p>Ein Film darf mehrere Kameras haben. Gehe in der Zeitleiste zum gewünschten Bild, wähle eine Kamera und klicke im Inspektor auf <b>Schnitt hier</b> – ab diesem Bild filmt diese Kamera, bis zum nächsten Schnitt. Die Liste der Schnitte steht unter der Kamera; ein Klick springt hin, der Papierkorb löscht den Schnitt. Vorschau, Bild- und Filmexport halten sich daran.</p>
+<h2>Bewegungsbahn</h2>
+<p><b>Bewegungsbahn…</b> (in der Zeitleiste) lässt das ausgewählte Objekt auf einer Bahn fahren: <b>Oval</b> (gleiche Halbachsen = Kreis), <b>Acht</b>, <b>Rechteck</b> mit runden Ecken oder <b>Hin und her</b>. Du wählst Mitte, Größe, Tempo in km/h, Richtung und Dauer; die Vorderseite (+Z, wie bei den Autos der Bibliothek) zeigt immer in Fahrtrichtung. Mit <b>Verfolgen</b> fährt ein zweites Objekt dieselbe Bahn ein paar Sekunden hinterher – wird der Abstand kleiner, holt es auf. Das klappt auch mit einer Kamera, die über <b>Ausrichten auf</b> auf ein Auto schaut.</p>` },
     { id: 'render', icon: 'render', title: 'Rendern & Export', html: `
 <h2>Rendern</h2>
 <p>Gerendert wird immer durch die <b>aktive Kamera</b> (in der Szene grün markiert). Mit <kbd>0</kbd> schaust du durch sie hindurch, mit „Kamera = Ansicht“ übernimmt sie deine aktuelle Ansicht.</p>
@@ -246,7 +250,7 @@ export const HELP = {
 <li><b>Play:</b> <kbd>Space</kbd>.</li>
 <li><b>Render:</b> top right <b>Render → Film (MP4)</b>.</li>
 </ul>
-<div class="tip">The best way to learn Slaxx3D are the <b>interactive tutorials</b> (graduation cap icon at the top right): in the first one you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table. In the second one you build a simple person, give it a skeleton and make it walk. In the third one a robot clown juggles three balls on a stage in an endless loop.</div>
+<div class="tip">The best way to learn Slaxx3D are the <b>interactive tutorials</b> (graduation cap icon at the top right): in the first one you build a table with a chair, tablecloth and candle, set light and camera, render an image and let the camera circle the table. In the second one you build a simple person, give it a skeleton and make it walk. In the third one a robot clown juggles three balls on a stage in an endless loop. After that there’s a <b>police chase</b> on an oval road, a <b>moon base</b> as a still image and the <b>launch of Apollo 11</b> with five cameras.</div>
 <div class="tip">Tip: at the top there is the <b>Beginner / Pro</b> switch. Beginner mode hides rarely used settings, Pro mode shows everything.</div>
 <h3>Viewport navigation</h3>
 <ul><li>Drag left mouse: orbit</li><li>Right or middle mouse: pan</li><li>Mouse wheel: zoom (towards the cursor)</li><li>Double-click an object or press <kbd>F</kbd>: frame it</li></ul>` },
@@ -301,7 +305,7 @@ export const HELP = {
 <li><b>Presets:</b> plastic, matte, metal, chrome, gold, copper, glass, rubber, lacquer and glowing.</li>
 <li><b>Metalness</b> and <b>roughness</b> control shine and reflection. <b>Glass</b> makes the object transparent with refraction (best in the path tracer).</li>
 <li><b>Glow</b> makes an object emit light – for neon tubes or light cycles.</li>
-<li><b>Textures:</b> built-in patterns (checker, wood, marble, stone, grass, bricks …) or your own image. <b>How often?</b> sets how many times the image repeats on the object (1×, 2×, 3× … or your own number). <b>Relief</b> adds depth.</li>
+<li><b>Textures:</b> built-in patterns (checker, wood, marble, stone, grass, bricks, asphalt, moon dust, starry sky, Earth …) or your own image. <b>How often?</b> sets how many times the image repeats on the object (1×, 2×, 3× … or your own number). <b>Relief</b> adds depth.</li>
 </ul>` },
     { id: 'light', icon: 'sun', title: 'Light & atmosphere', html: `
 <h2>Lights</h2>
@@ -349,7 +353,11 @@ export const HELP = {
 </ul>
 <div class="tip">Rotations beyond 360° work too: enter 720° and the object spins twice.</div>
 <h2>Camera moves</h2>
-<p><b>Camera move…</b> (timeline or camera properties) creates complete camera flights: <b>orbit</b> 360°, <b>spiral</b> 720° from bottom to top, <b>look around</b> its own axis, <b>square</b> with the view to the center, <b>dolly in/out</b>, <b>crane</b>, <b>fly-over</b>, <b>swing</b>, <b>figure eight</b>, <b>vertigo effect</b> and <b>rise</b>. Choose target, duration, distance and height. With <b>Save current move</b> your own keyframed camera flight becomes a reusable preset.</p>` },
+<p><b>Camera move…</b> (timeline or camera properties) creates complete camera flights: <b>orbit</b> 360°, <b>spiral</b> 720° from bottom to top, <b>look around</b> its own axis, <b>square</b> with the view to the center, <b>dolly in/out</b>, <b>crane</b>, <b>fly-over</b>, <b>swing</b>, <b>figure eight</b>, <b>vertigo effect</b> and <b>rise</b>. Choose target, duration, distance and height. With <b>Save current move</b> your own keyframed camera flight becomes a reusable preset.</p>
+<h2>Camera cuts</h2>
+<p>A film may have several cameras. Go to the frame you want in the timeline, select a camera and click <b>Cut here</b> in the inspector – from this frame on this camera films, until the next cut. The list of cuts is shown below the camera; a click jumps there, the bin deletes the cut. Preview, image and film export follow the cuts.</p>
+<h2>Motion path</h2>
+<p><b>Motion path…</b> (in the timeline) lets the selected object drive along a path: <b>oval</b> (equal half axes = circle), <b>figure eight</b>, <b>rectangle</b> with round corners or <b>back and forth</b>. Choose center, size, speed in km/h, direction and duration; the front (+Z, like the library cars) always points in the driving direction. With <b>Chase</b> a second object drives the same path a few seconds behind – if the gap gets smaller, it catches up. This also works with a camera that looks at a car via <b>Look at</b>.</p>` },
     { id: 'render', icon: 'render', title: 'Rendering & export', html: `
 <h2>Rendering</h2>
 <p>Rendering always uses the <b>active camera</b> (marked green in the scene tree). Press <kbd>0</kbd> to look through it. “Camera = view” moves it to your current view.</p>
