@@ -1088,6 +1088,7 @@ function buildTower(app) {
     ed.setParent(arm, piv); arm.position.set(len / 2, 0, 0); ed.updateObj(arm);
     ed.setParent(piv, tower);
   }
+  if (liftOk(app)) { swingArms(app); ed.setFrame(0, { force: true }); }
   return tower;
 }
 function buildSky(app) {
@@ -1180,11 +1181,14 @@ function buildLiftoff(app) {
     const p = flight((f - SV.lift) / fps);
     g.position.set(x0 + p.x, y0 + p.y, z0); g.rotation.set(0, 0, -p.th * DEGR); keyAt(g, f);
   }
-  // the swing arms swing away right at liftoff
-  const tw = towerObj(app);
-  if (tw) tw.traverse(o => { if (o.userData.s3d && o.userData.s3d.type === 'group' && o !== tw) { o.userData.s3d.keys = []; o.rotation.set(0, 0, 0); keyAt(o, SV.lift - 20, 'smooth'); o.rotation.y = 80 * DEGR; keyAt(o, SV.lift + 60, 'smooth'); } });
+  swingArms(app);
   ed.anim.end = SV.end;
   ed.setFrame(0, { force: true });
+}
+/** the swing arms swing away right at liftoff */
+function swingArms(app) {
+  const tw = towerObj(app);
+  if (tw) tw.traverse(o => { if (o.userData.s3d && o.userData.s3d.type === 'group' && o !== tw) { o.userData.s3d.keys = []; o.rotation.set(0, 0, 0); keyAt(o, SV.lift - 20, 'smooth'); o.rotation.y = 80 * DEGR; keyAt(o, SV.lift + 60, 'smooth'); } });
 }
 function buildApolloCams(app) {
   const ed = app.editor;
@@ -1297,6 +1301,32 @@ export const TUTORIALS = [
   { id: 'apollo', icon: 'rocket', de: 'Apollo 11 – der Start', en: 'Apollo 11 – the launch', dde: 'Saturn V in echter Größe, Feuer, Rauch, Flugbahn, fünf Kameras mit Schnitten', den: 'Life-size Saturn V, fire, smoke, flight path, five cameras with cuts' }
 ];
 
+/** "Build it complete": runs "Show me" of every step that isn't done yet – for anyone who skipped ahead */
+function finishStep(steps) {
+  const de = getLang() === 'de';
+  const todo = (app) => steps.filter(st => st.check && st.show && st.id !== 'render' && st.id !== 'finish' && !safe(() => st.check(app)));
+  const safe = (f) => { try { return !!f(); } catch (e) { return false; } };
+  return {
+    id: 'finish', icon: 'check', showLabel: de ? 'Bau es fertig' : 'Build it complete',
+    title: de ? 'Fehlt noch etwas?' : 'Anything missing?',
+    text: (app) => {
+      const miss = todo(app);
+      if (!miss.length) return de ? 'Alles ist gebaut – jeder Schritt ist erledigt. 🎉 Weiter geht’s zum Schluss.' : 'Everything is built – every step is done. 🎉 On to the end.';
+      return (de ? 'Du hast ein paar Schritte übersprungen. Diese Teile fehlen noch:' : 'You skipped a few steps. These parts are still missing:')
+        + '<ul>' + miss.map(st => '<li>' + st.title + '</li>').join('') + '</ul>'
+        + (de ? 'Klicke auf <b>„Bau es fertig“</b> – dann baut Slaxx3D alles Fehlende der Reihe nach, und die Szene ist komplett.' : 'Click <b>“Build it complete”</b> – Slaxx3D then builds everything missing in order, and the scene is complete.');
+    },
+    check: (app) => !todo(app).length,
+    show: async (app) => {
+      for (const st of steps) {
+        if (!st.check || !st.show || st.id === 'render' || st.id === 'finish' || safe(() => st.check(app))) continue;
+        await st.show(app);
+        app.editor.emit('hierarchy');
+      }
+    }
+  };
+}
+
 export class Tutorial {
   constructor(app) {
     this.app = app;
@@ -1310,6 +1340,7 @@ export class Tutorial {
     this.stop();
     this.kind = kind;
     this.steps = ({ man: manSteps, juggler: jugglerSteps, chase: chaseSteps, moon: moonSteps, apollo: apolloSteps }[kind] || tableSteps)();
+    this.steps.splice(this.steps.length - 1, 0, finishStep(this.steps));
     this.i = 0;
     this.app.tutEvents.clear();
     this.el = h('div', { class: 'tut' });
@@ -1348,7 +1379,7 @@ export class Tutorial {
     const status = h('div', { class: 'tut-status' + (done && st.check ? ' ok' : '') }, st.check ? (done ? '✔ ' + t('tut.done') : '… ' + t('tut.waiting')) : '');
     this.statusEl = status;
     const back = h('button', { class: 'btn sm', type: 'button', disabled: this.i === 0 || null, onclick: () => this.go(-1) }, ic('prev'), t('tut.back'));
-    const show = st.show ? h('button', { class: 'btn sm', type: 'button', onclick: () => this.showMe() }, ic('sparkle'), t('tut.showMe')) : null;
+    const show = st.show && !(st.id === 'finish' && done) ? h('button', { class: 'btn sm' + (st.showLabel && !done ? ' primary' : ''), type: 'button', onclick: () => this.showMe() }, ic('sparkle'), st.showLabel || t('tut.showMe')) : null;
     let next;
     if (st.start) next = h('button', { class: 'btn sm primary', type: 'button', onclick: async () => { await st.start(this.app); this.go(1); } }, st.startLabel);
     else if (this.i === n - 1) next = h('button', { class: 'btn sm primary', type: 'button', onclick: () => this.stop() }, ic('check'), t('tut.finish'));
@@ -1357,7 +1388,7 @@ export class Tutorial {
     this.el.append(
       h('div', { class: 'tut-head' }, ic('graduation'), h('span', {}, t('tut.title') + ' · ' + t('tut.step', { i: this.i + 1, n })), h('span', { class: 'grow' }), iconBtn('x', t('ui.close'), () => this.stop(), 'sm')),
       prog,
-      h('div', { class: 'tut-body' }, h('div', { class: 'tut-title' }, ic(st.icon || 'info'), h('span', {}, st.title)), h('div', { class: 'tut-text', html: st.text }), status),
+      h('div', { class: 'tut-body' }, h('div', { class: 'tut-title' }, ic(st.icon || 'info'), h('span', {}, st.title)), h('div', { class: 'tut-text', html: typeof st.text === 'function' ? st.text(this.app) : st.text }), status),
       h('div', { class: 'tut-foot' }, back, h('span', { class: 'grow' }), show, next));
   }
 
